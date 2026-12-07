@@ -1,0 +1,86 @@
+import type { LearningStep } from '../../types';
+
+export const LEARNING_STEPS: LearningStep[] = [
+  {
+    id: 1,
+    shortTitle: 'Beranda & Login',
+    title: 'Beranda & Mulai Belajar',
+    subtitle: 'Identitas Siswa, Pengenalan E-Modul & Pilar ESD',
+    activeKps: [1],
+    activeEsd: ['lingkungan', 'sosial', 'ekonomi'],
+  },
+  {
+    id: 2,
+    shortTitle: 'Tujuan & Petunjuk',
+    title: 'Tujuan, Petunjuk & Kompetensi Pembelajaran',
+    subtitle: 'Memahami capaian kompetensi IPA, KPS, dan ESD',
+    activeKps: [1, 3],
+    activeEsd: ['lingkungan', 'sosial', 'ekonomi'],
+  },
+  {
+    id: 3,
+    shortTitle: 'Orientasi Masalah',
+    title: 'Orientasi Permasalahan Sampah',
+    subtitle: 'Mengamati fenomena sampah & merespons pertanyaan pemantik',
+    activeKps: [1, 3],
+    activeEsd: ['lingkungan', 'sosial'],
+  },
+  {
+    id: 4,
+    shortTitle: 'Drag & Drop Sampah',
+    title: 'Aktivitas Interaktif: Klasifikasi Jenis Sampah',
+    subtitle: 'Mengelompokkan Sampah Organik, Anorganik, dan B3',
+    activeKps: [2, 3],
+    activeEsd: ['lingkungan'],
+  },
+  {
+    id: 5,
+    shortTitle: 'Kelompok & LKPD',
+    title: 'Kerja Kelompok & LKPD Digital Observasi',
+    subtitle: 'Observasi lingkungan sekitar & klasifikasi temuan sampah',
+    activeKps: [1, 2, 6],
+    activeEsd: ['lingkungan', 'sosial'],
+  },
+  {
+    id: 6,
+    shortTitle: 'Masalah & Hipotesis',
+    title: 'Merumuskan Masalah & Membuat Hipotesis',
+    subtitle: 'Menyusun pertanyaan ilmiah & dugaan sementara',
+    activeKps: [4, 5],
+    activeEsd: ['lingkungan'],
+  },
+  {
+    id: 7,
+    shortTitle: 'Eksperimen & Analisis',
+    title: 'Penyelidikan Penguraian Sampah & Analisis Data',
+    subtitle: 'Eksperimen perbandingan penguraian sampah & kesimpulan 3R',
+    activeKps: [6, 7, 8, 9],
+    activeEsd: ['lingkungan', 'ekonomi'],
+  },
+  {
+    id: 8,
+    shortTitle: 'Solusi 3R & Produk',
+    title: 'Tabel Solusi 3R + ESD & Pengembangan Produk',
+    subtitle: 'Merancang solusi berkelanjutan & mengunggah karya kreatif',
+    activeKps: [11, 12],
+    activeEsd: ['lingkungan', 'sosial', 'ekonomi'],
+  },
+  {
+    id: 9,
+    shortTitle: 'Ruang Presentasi',
+    title: 'Ruang Presentasi & Galeri Karya Siswa',
+    subtitle: 'Menyajikan karya, tanya jawab kelompok & apresiasi guru',
+    activeKps: [10, 12],
+    activeEsd: ['sosial', 'ekonomi'],
+  },
+  {
+    id: 10,
+    shortTitle: 'Evaluasi & Hasil Akhir',
+    title: 'Evaluasi, Refleksi & Hasil Akhir Pembelajaran',
+    subtitle: 'Kuis pemahaman, refleksi diri & rapor capaian pembelajaran',
+    activeKps: [3, 9, 12],
+    activeEsd: ['lingkungan', 'sosial', 'ekonomi'],
+  },
+];
+
+export const TOTAL_STEPS = LEARNING_STEPS.length;

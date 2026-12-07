@@ -1,0 +1,17 @@
+node_modules
+dist
+dist-ssr
+*.local
+.DS_Store
+.env
+.env.*
+!.env.example
+.vite
+*.log
+npm-debug.log*
+
+# database SQLite lokal
+server/data
+*.db
+*.db-wal
+*.db-shm
