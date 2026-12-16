@@ -63,7 +63,8 @@ export function RegisterPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
-  const [className, setClassName] = useState('');
+  const [schoolCode, setSchoolCode] = useState('');
+  const [classCode, setClassCode] = useState('');
   const [groupName, setGroupName] = useState('');
   const [groupMembers, setGroupMembers] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -86,6 +87,14 @@ export function RegisterPage() {
       setLocalError('Konfirmasi password belum sama.');
       return;
     }
+    if (role === 'guru' && !schoolCode.trim()) {
+      setLocalError('Kode sekolah wajib diisi untuk pendaftaran guru.');
+      return;
+    }
+    if (role === 'siswa' && !classCode.trim()) {
+      setLocalError('Kode kelas wajib diisi untuk pendaftaran siswa.');
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -94,9 +103,13 @@ export function RegisterPage() {
         email: email.trim(),
         password,
         role,
-        className: className.trim(),
-        groupName: groupName.trim(),
-        groupMembers: groupMembers.trim(),
+        ...(role === 'guru'
+          ? { schoolCode: schoolCode.trim() }
+          : {
+              classCode: classCode.trim(),
+              groupName: groupName.trim(),
+              groupMembers: groupMembers.trim(),
+            }),
       });
       // Akun belum aktif: menunggu persetujuan super admin.
       setSubmitted(result);
@@ -370,58 +383,87 @@ export function RegisterPage() {
               </div>
             </div>
 
-            {role === 'siswa' ? (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 border border-slate-200 rounded-xl p-3">
+            {role === 'guru' ? (
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1.5">
+                <label
+                  htmlFor="reg-school-code"
+                  className="block text-[11px] font-bold text-slate-700"
+                >
+                  Kode Sekolah *
+                </label>
+                <input
+                  id="reg-school-code"
+                  type="text"
+                  required
+                  value={schoolCode}
+                  onChange={(event) => setSchoolCode(event.target.value.toUpperCase())}
+                  placeholder="Contoh: SCH-AB12CD"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+                <p className="text-[11px] text-slate-500">
+                  Minta kode sekolah kepada super admin. Akun guru akan terhubung ke sekolah
+                  tersebut setelah disetujui.
+                </p>
+              </div>
+            ) : (
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-3">
                 <div>
                   <label
-                    htmlFor="reg-class"
+                    htmlFor="reg-class-code"
                     className="block text-[11px] font-bold text-slate-700 mb-1"
                   >
-                    Kelas (opsional)
+                    Kode Kelas *
                   </label>
                   <input
-                    id="reg-class"
+                    id="reg-class-code"
                     type="text"
-                    value={className}
-                    onChange={(event) => setClassName(event.target.value)}
-                    placeholder="VII-A"
+                    required
+                    value={classCode}
+                    onChange={(event) => setClassCode(event.target.value.toUpperCase())}
+                    placeholder="Contoh: KLS-AB12CD"
                     className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   />
+                  <p className="text-[11px] text-slate-500 mt-1">
+                    Minta kode kelas kepada guru IPA Anda. Kelas dan sekolah akan terisi otomatis
+                    dari kode tersebut.
+                  </p>
                 </div>
-                <div>
-                  <label
-                    htmlFor="reg-group"
-                    className="block text-[11px] font-bold text-slate-700 mb-1"
-                  >
-                    Kelompok (opsional)
-                  </label>
-                  <input
-                    id="reg-group"
-                    type="text"
-                    value={groupName}
-                    onChange={(event) => setGroupName(event.target.value)}
-                    placeholder="Kelompok 4 - Hijau Lestari"
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="reg-members"
-                    className="block text-[11px] font-bold text-slate-700 mb-1"
-                  >
-                    Anggota (opsional)
-                  </label>
-                  <input
-                    id="reg-members"
-                    type="text"
-                    value={groupMembers}
-                    onChange={(event) => setGroupMembers(event.target.value)}
-                    placeholder="pisahkan dengan koma"
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label
+                      htmlFor="reg-group"
+                      className="block text-[11px] font-bold text-slate-700 mb-1"
+                    >
+                      Kelompok (opsional)
+                    </label>
+                    <input
+                      id="reg-group"
+                      type="text"
+                      value={groupName}
+                      onChange={(event) => setGroupName(event.target.value)}
+                      placeholder="Kelompok 4 - Hijau Lestari"
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="reg-members"
+                      className="block text-[11px] font-bold text-slate-700 mb-1"
+                    >
+                      Anggota (opsional)
+                    </label>
+                    <input
+                      id="reg-members"
+                      type="text"
+                      value={groupMembers}
+                      onChange={(event) => setGroupMembers(event.target.value)}
+                      placeholder="pisahkan dengan koma"
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    />
+                  </div>
                 </div>
               </div>
-            ) : null}
+            )}
 
 
             <button

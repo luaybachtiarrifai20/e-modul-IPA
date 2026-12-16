@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { CircleCheck, CircleX, ClipboardCheck, RefreshCw } from 'lucide-react';
 import { useModuleStore } from '../../store/useModuleStore';
+import { useModuleReadOnly } from '../layout/ModuleReadOnlyContext';
 import { WASTE_CHARACTERISTICS, WASTE_ITEMS, WASTE_ZONES } from '../../lib/data/waste';
 import { SectionCard, StepHeader } from '../ui/primitives';
 import { StepFooter } from '../layout/StepFooter';
@@ -22,6 +23,7 @@ export function Step04DragDrop() {
   const showToast = useModuleStore((s) => s.showToast);
 
   const [draggingId, setDraggingId] = useState<string | null>(null);
+  const readOnly = useModuleReadOnly();
 
   const unassignedItems = WASTE_ITEMS.filter(
     (item) => itemPlacements[item.id] === 'unassigned',
@@ -59,16 +61,22 @@ export function Step04DragDrop() {
           badge="Aktivitas Interaktif & Evaluasi Pemahaman Awal"
           badgeClassName="text-amber-700 bg-amber-50 border-amber-200"
           title="Klasifikasi Jenis Sampah (Drag & Drop)"
-          description="Seret (drag) atau ketuk kartu sampah lalu ketuk kotak kategori untuk mengelompokkan sampah ke dalam Organik, Anorganik, atau B3."
+          description={
+            readOnly
+              ? 'Tampilan hasil klasifikasi sampah milik siswa (baca-saja).'
+              : 'Seret (drag) atau ketuk kartu sampah lalu ketuk kotak kategori untuk mengelompokkan sampah ke dalam Organik, Anorganik, atau B3.'
+          }
           right={
-            <button
-              type="button"
-              onClick={resetDragAndDrop}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-3 py-2 rounded-xl cursor-pointer"
-            >
-              <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Reset Item</span>
-            </button>
+            readOnly ? undefined : (
+              <button
+                type="button"
+                onClick={resetDragAndDrop}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-3 py-2 rounded-xl cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Reset Item</span>
+              </button>
+            )
           }
         />
 
@@ -77,7 +85,7 @@ export function Step04DragDrop() {
             <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">
               Daftar Item Sampah ({unassignedItems.length} tersisa)
             </span>
-            {selectedTouchItem ? (
+            {!readOnly && selectedTouchItem ? (
               <span className="text-xs text-emerald-700 font-semibold animate-pulse">
                 Item dipilih! Klik salah satu kotak kategori di bawah untuk menempatkannya.
               </span>
@@ -86,31 +94,44 @@ export function Step04DragDrop() {
 
           {unassignedItems.length === 0 ? (
             <p className="text-xs text-slate-500 text-center py-4">
-              Semua item sudah dimasukkan ke dalam kategori. Klik tombol{' '}
-              <strong>&ldquo;Periksa Jawaban&rdquo;</strong> di bawah!
+              {readOnly ? (
+                'Semua item sudah dimasukkan ke dalam kategori oleh siswa.'
+              ) : (
+                <>
+                  Semua item sudah dimasukkan ke dalam kategori. Klik tombol{' '}
+                  <strong>&ldquo;Periksa Jawaban&rdquo;</strong> di bawah!
+                </>
+              )}
             </p>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
               {unassignedItems.map((item) => {
-                const isSelected = selectedTouchItem === item.id;
+                const isSelected = !readOnly && selectedTouchItem === item.id;
                 return (
                   <div
                     key={item.id}
-                    role="button"
-                    tabIndex={0}
-                    draggable
-                    aria-pressed={isSelected}
-                    onDragStart={(e) => handleDragStart(e, item.id)}
-                    onDragEnd={() => setDraggingId(null)}
-                    onClick={() => setSelectedTouchItem(isSelected ? null : item.id)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        setSelectedTouchItem(isSelected ? null : item.id);
-                      }
-                    }}
+                    role={readOnly ? undefined : 'button'}
+                    tabIndex={readOnly ? undefined : 0}
+                    draggable={!readOnly}
+                    aria-pressed={readOnly ? undefined : isSelected}
+                    onDragStart={readOnly ? undefined : (e) => handleDragStart(e, item.id)}
+                    onDragEnd={readOnly ? undefined : () => setDraggingId(null)}
+                    onClick={
+                      readOnly ? undefined : () => setSelectedTouchItem(isSelected ? null : item.id)
+                    }
+                    onKeyDown={
+                      readOnly
+                        ? undefined
+                        : (e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              setSelectedTouchItem(isSelected ? null : item.id);
+                            }
+                          }
+                    }
                     className={cn(
-                      'flex items-center gap-3 p-3 rounded-xl border bg-white shadow-2xs cursor-grab active:cursor-grabbing transition-all select-none',
+                      'flex items-center gap-3 p-3 rounded-xl border bg-white shadow-2xs transition-all select-none',
+                      readOnly ? 'cursor-default' : 'cursor-grab active:cursor-grabbing',
                       isSelected
                         ? 'border-emerald-500 ring-2 ring-emerald-300 bg-emerald-50/40'
                         : 'border-slate-200 hover:border-emerald-400',
@@ -136,18 +157,22 @@ export function Step04DragDrop() {
             return (
               <div
                 key={zone.id}
-                role="button"
-                tabIndex={0}
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={(e) => handleDropToZone(e, zone.id)}
-                onClick={() => handleZoneClick(zone.id)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    handleZoneClick(zone.id);
-                  }
-                }}
-                className={`rounded-2xl border-2 border-dashed ${zone.zoneBg} flex flex-col min-h-[210px] transition-all cursor-pointer`}
+                role={readOnly ? undefined : 'button'}
+                tabIndex={readOnly ? undefined : 0}
+                onDragOver={readOnly ? undefined : (e) => e.preventDefault()}
+                onDrop={readOnly ? undefined : (e) => handleDropToZone(e, zone.id)}
+                onClick={readOnly ? undefined : () => handleZoneClick(zone.id)}
+                onKeyDown={
+                  readOnly
+                    ? undefined
+                    : (e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          handleZoneClick(zone.id);
+                        }
+                      }
+                }
+                className={`rounded-2xl border-2 border-dashed ${zone.zoneBg} flex flex-col min-h-[210px] transition-all ${readOnly ? 'cursor-default' : 'cursor-pointer'}`}
               >
                 <div
                   className={`${zone.headerBg} text-white px-4 py-3 rounded-t-xl flex items-center justify-between`}
@@ -173,22 +198,32 @@ export function Step04DragDrop() {
                       return (
                         <div
                           key={item.id}
-                          role="button"
-                          tabIndex={0}
-                          draggable
-                          onDragStart={(e) => handleDragStart(e, item.id)}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            assignItemToCategory(item.id, 'unassigned');
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' || e.key === ' ') {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              assignItemToCategory(item.id, 'unassigned');
-                            }
-                          }}
-                          title="Klik untuk mengembalikan item ke daftar atas"
+                          role={readOnly ? undefined : 'button'}
+                          tabIndex={readOnly ? undefined : 0}
+                          draggable={!readOnly}
+                          onDragStart={readOnly ? undefined : (e) => handleDragStart(e, item.id)}
+                          onClick={
+                            readOnly
+                              ? undefined
+                              : (e) => {
+                                  e.stopPropagation();
+                                  assignItemToCategory(item.id, 'unassigned');
+                                }
+                          }
+                          onKeyDown={
+                            readOnly
+                              ? undefined
+                              : (e) => {
+                                  if (e.key === 'Enter' || e.key === ' ') {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    assignItemToCategory(item.id, 'unassigned');
+                                  }
+                                }
+                          }
+                          title={
+                            readOnly ? undefined : 'Klik untuk mengembalikan item ke daftar atas'
+                          }
                           className={cn(
                             'flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white border text-xs shadow-2xs',
                             isWrong
@@ -202,9 +237,11 @@ export function Step04DragDrop() {
                             </span>
                             <span className="font-medium text-slate-800">{item.name}</span>
                           </div>
-                          <span className="text-[10px] text-slate-400 hover:text-rose-600 font-semibold">
-                            Keluarkan
-                          </span>
+                          {readOnly ? null : (
+                            <span className="text-[10px] text-slate-400 hover:text-rose-600 font-semibold">
+                              Keluarkan
+                            </span>
+                          )}
                         </div>
                       );
                     })
@@ -215,16 +252,18 @@ export function Step04DragDrop() {
           })}
         </div>
 
-        <div className="flex justify-center">
-          <button
-            type="button"
-            onClick={checkDragAndDropAnswer}
-            className="inline-flex items-center gap-2 bg-teal-700 hover:bg-teal-800 text-white font-bold px-7 py-3 rounded-xl shadow-sm transition-all cursor-pointer"
-          >
-            <ClipboardCheck className="w-5 h-5" aria-hidden="true" />
-            <span>Periksa Jawaban Klasifikasi</span>
-          </button>
-        </div>
+        {readOnly ? null : (
+          <div className="flex justify-center">
+            <button
+              type="button"
+              onClick={checkDragAndDropAnswer}
+              className="inline-flex items-center gap-2 bg-teal-700 hover:bg-teal-800 text-white font-bold px-7 py-3 rounded-xl shadow-sm transition-all cursor-pointer"
+            >
+              <ClipboardCheck className="w-5 h-5" aria-hidden="true" />
+              <span>Periksa Jawaban Klasifikasi</span>
+            </button>
+          </div>
+        )}
 
         {dragCheckResult && !dragCheckResult.isCorrect ? (
           <div className="rounded-2xl border-2 border-rose-300 bg-rose-50 p-5 space-y-3">

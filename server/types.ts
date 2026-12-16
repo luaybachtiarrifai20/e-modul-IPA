@@ -9,6 +9,8 @@ export interface UserRow {
   password_hash: string;
   name: string;
   role: Role;
+  school_id: string | null;
+  class_id: string | null;
   class_name: string | null;
   group_name: string | null;
   group_members: string | null;
@@ -24,6 +26,8 @@ export interface PublicUser {
   email: string;
   name: string;
   role: Role;
+  schoolId: string | null;
+  classId: string | null;
   className: string | null;
   groupName: string | null;
   groupMembers: string | null;
@@ -67,6 +71,8 @@ export function toPublicUser(row: UserRow): PublicUser {
     email: row.email,
     name: row.name,
     role: row.role,
+    schoolId: row.school_id ?? null,
+    classId: row.class_id ?? null,
     className: row.class_name,
     groupName: row.group_name,
     groupMembers: row.group_members,

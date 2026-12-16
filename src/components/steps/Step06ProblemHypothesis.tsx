@@ -1,5 +1,6 @@
 import { CircleHelp, Lightbulb } from 'lucide-react';
 import { useModuleStore } from '../../store/useModuleStore';
+import { useModuleReadOnly } from '../layout/ModuleReadOnlyContext';
 import { FieldLabel, SectionCard, StepHeader, TextArea } from '../ui/primitives';
 import { StepFooter } from '../layout/StepFooter';
 
@@ -11,6 +12,7 @@ export function Step06ProblemHypothesis() {
   const goToStep = useModuleStore((s) => s.goToStep);
   const completeAndNext = useModuleStore((s) => s.completeAndNext);
   const showToast = useModuleStore((s) => s.showToast);
+  const readOnly = useModuleReadOnly();
 
   const handleNext = () => {
     if (!problemStatement.trim() || !hypothesis.trim()) {
@@ -63,6 +65,7 @@ export function Step06ProblemHypothesis() {
               id="problem-statement"
               rows={3}
               value={problemStatement}
+              readOnly={readOnly}
               onChange={(e) => setProblemStatement(e.target.value)}
               placeholder="Tuliskan rumusan masalah berdasarkan hasil observasi..."
             />
@@ -74,6 +77,7 @@ export function Step06ProblemHypothesis() {
               id="hypothesis"
               rows={3}
               value={hypothesis}
+              readOnly={readOnly}
               onChange={(e) => setHypothesis(e.target.value)}
               placeholder="Tuliskan hipotesis yang akan diuji pada tahap eksperimen..."
             />

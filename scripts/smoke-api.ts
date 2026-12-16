@@ -74,6 +74,71 @@ async function main(): Promise<void> {
   assert('login siswa', siswaLogin.status === 200 && siswaLogin.body?.user?.role === 'siswa');
   const siswaToken: string = siswaLogin.body.token;
 
+  // ===== Multi-sekolah & kode pendaftaran =====
+  const schoolsBefore = await api('/api/admin/schools', { token: adminToken });
+  assert(
+    'GET /admin/schools memuat sekolah default',
+    schoolsBefore.status === 200 &&
+      Array.isArray(schoolsBefore.body.schools) &&
+      schoolsBefore.body.schools.length >= 1,
+    `status=${schoolsBefore.status}`,
+  );
+  const defaultSchool = schoolsBefore.body.schools[0] as { code: string };
+  assert(
+    'sekolah default memiliki kode sekolah',
+    typeof defaultSchool?.code === 'string' && defaultSchool.code.length >= 4,
+    JSON.stringify(defaultSchool),
+  );
+
+  const testSchoolName = `SMA Uji ${Date.now()}`;
+  const createdSchool = await api('/api/admin/schools', {
+    method: 'POST',
+    token: adminToken,
+    body: { name: testSchoolName },
+  });
+  assert(
+    'POST /admin/schools membuat sekolah + kode',
+    createdSchool.status === 201 &&
+      typeof createdSchool.body?.school?.code === 'string' &&
+      createdSchool.body.school.code.startsWith('SCH-'),
+    `status=${createdSchool.status}`,
+  );
+  const testSchoolId: string = createdSchool.body?.school?.id ?? '';
+  const testSchoolCode: string = createdSchool.body?.school?.code ?? '';
+
+  const guruClassesForReg = await api('/api/guru/classes', { token: guruToken });
+  assert(
+    'GET /guru/classes mengembalikan sekolah & kelas guru',
+    guruClassesForReg.status === 200 &&
+      guruClassesForReg.body?.school?.code === defaultSchool.code &&
+      Array.isArray(guruClassesForReg.body.classes),
+    `status=${guruClassesForReg.status}`,
+  );
+  const defaultClass = (guruClassesForReg.body.classes as { id: string; name: string; code: string }[])
+    .find((item) => item.name === 'VII-A') ?? guruClassesForReg.body.classes[0];
+  assert(
+    'kelas default memiliki kode kelas',
+    Boolean(defaultClass?.code),
+    JSON.stringify(defaultClass),
+  );
+  const studentClassCode: string = defaultClass?.code ?? '';
+
+  const badClassRegister = await api('/api/auth/register', {
+    method: 'POST',
+    body: {
+      name: 'Siswa Kode Salah',
+      email: `daftar.kodesalah.${Date.now()}@ecoschool.id`,
+      password: 'Daftar#2024',
+      role: 'siswa',
+      classCode: 'KLS-TIDAKADA',
+    },
+  });
+  assert(
+    'kode kelas tidak valid ditolak (400)',
+    badClassRegister.status === 400,
+    `status=${badClassRegister.status}`,
+  );
+
   const me = await api('/api/auth/me', { token: siswaToken });
   assert('GET /auth/me', me.status === 200 && me.body?.user?.email === 'siswa@ecoschool.id');
 
@@ -95,14 +160,25 @@ async function main(): Promise<void> {
       email: newStudentEmail,
       password: 'Daftar#2024',
       role: 'siswa',
-      className: 'VII-C',
-      groupName: 'Kelompok 7 - Daur Ulang',
+      classCode: studentClassCode,
+      groupName: 'Kelompok 7 - Lintas Kelas',
     },
   });
   assert(
     'POST /auth/register siswa (201)',
     registered.status === 201 && registered.body?.user?.role === 'siswa',
     `status=${registered.status}`,
+  );
+  assert(
+    'kelas & sekolah siswa terisi otomatis dari kode kelas',
+    registered.body?.user?.classId === defaultClass?.id &&
+      registered.body?.user?.className === defaultClass?.name &&
+      registered.body?.user?.schoolId === schoolsBefore.body.schools[0]?.id,
+    JSON.stringify({
+      classId: registered.body?.user?.classId,
+      className: registered.body?.user?.className,
+      schoolId: registered.body?.user?.schoolId,
+    }),
   );
   assert(
     'akun hasil daftar berstatus menunggu (pending)',
@@ -168,6 +244,22 @@ async function main(): Promise<void> {
 
   // 5) Guru mendaftar lalu ditolak super admin.
   const newGuruEmail = `daftar.guru.${stamp}@ecoschool.id`;
+  const badSchoolRegister = await api('/api/auth/register', {
+    method: 'POST',
+    body: {
+      name: 'Guru Kode Salah',
+      email: `daftar.gurusalah.${stamp}@ecoschool.id`,
+      password: 'Daftar#2024',
+      role: 'guru',
+      schoolCode: 'SCH-TIDAKADA',
+    },
+  });
+  assert(
+    'kode sekolah tidak valid ditolak (400)',
+    badSchoolRegister.status === 400,
+    `status=${badSchoolRegister.status}`,
+  );
+
   const registeredGuru = await api('/api/auth/register', {
     method: 'POST',
     body: {
@@ -175,12 +267,18 @@ async function main(): Promise<void> {
       email: newGuruEmail,
       password: 'Daftar#2024',
       role: 'guru',
+      schoolCode: testSchoolCode,
     },
   });
   assert(
     'POST /auth/register guru (201)',
     registeredGuru.status === 201 && registeredGuru.body?.user?.role === 'guru',
     `status=${registeredGuru.status}`,
+  );
+  assert(
+    'guru terhubung ke sekolah sesuai kode sekolah',
+    registeredGuru.body?.user?.schoolId === testSchoolId,
+    JSON.stringify(registeredGuru.body?.user?.schoolId),
   );
   const newGuruId: string = registeredGuru.body?.user?.id ?? '';
 
@@ -256,10 +354,17 @@ async function main(): Promise<void> {
     `status=${weakRegister.status}`,
   );
 
-  // 8) Bersihkan akun uji.
+  // 8) Bersihkan akun & sekolah uji.
   for (const id of [newStudentId, newGuruId]) {
     const cleanup = await api(`/api/admin/users/${id}`, { method: 'DELETE', token: adminToken });
     assert(`akun hasil daftar dibersihkan (${id.slice(0, 6)})`, cleanup.status === 200);
+  }
+  if (testSchoolId) {
+    const deleteSchool = await api(`/api/admin/schools/${testSchoolId}`, {
+      method: 'DELETE',
+      token: adminToken,
+    });
+    assert('DELETE /admin/schools membersihkan sekolah uji', deleteSchool.status === 200);
   }
   // ===== Super admin =====
   const overview = await api('/api/admin/overview', { token: adminToken });
@@ -540,6 +645,44 @@ async function main(): Promise<void> {
   const guruNoAccess = await api('/api/guru/students', { token: siswaToken });
   assert('siswa dilarang akses guru (403)', guruNoAccess.status === 403);
 
+  // ===== Kelas buatan guru + kode pendaftaran siswa =====
+  const classCreation = await api('/api/guru/classes', {
+    method: 'POST',
+    token: guruToken,
+    body: { name: `VII-Uji ${Date.now() % 10000}` },
+  });
+  assert(
+    'POST /guru/classes membuat kelas dengan kode kelas',
+    classCreation.status === 201 &&
+      typeof classCreation.body?.class?.code === 'string' &&
+      classCreation.body.class.code.startsWith('KLS-'),
+    `status=${classCreation.status}`,
+  );
+  const createdClassId: string = classCreation.body?.class?.id ?? '';
+  const classesAfterCreate = await api('/api/guru/classes', { token: guruToken });
+  assert(
+    'kelas baru muncul di GET /guru/classes',
+    classesAfterCreate.status === 200 &&
+      classesAfterCreate.body.classes.some(
+        (item: { id: string }) => item.id === createdClassId,
+      ),
+  );
+  const classByStudent = await api('/api/guru/classes', {
+    method: 'POST',
+    token: siswaToken,
+    body: { name: 'Kelas Ilegal' },
+  });
+  assert(
+    'siswa tidak dapat membuat kelas (403)',
+    classByStudent.status === 403,
+    `status=${classByStudent.status}`,
+  );
+  const deleteClass = await api(`/api/guru/classes/${createdClassId}`, {
+    method: 'DELETE',
+    token: guruToken,
+  });
+  assert('DELETE /guru/classes menghapus kelas kosong', deleteClass.status === 200);
+
   // ===== Modul siswa =====
   const statePayload = { currentStep: 7, maxUnlockedStep: 8, catatan: 'smoke-test' };
   const putState = await api('/api/module-state', {
@@ -616,6 +759,20 @@ async function main(): Promise<void> {
     directory.body.students.every(
       (student: { className: string }) => student.className === 'VII-A',
     ),
+  );
+  const directoryOtherClass = await api('/api/directory?className=VII-B', {
+    token: siswaToken,
+  });
+  assert(
+    'siswa tidak bisa mengintip kelompok kelas lain lewat query',
+    directoryOtherClass.status === 200 &&
+      directoryOtherClass.body.students.every(
+        (student: { className: string }) => student.className === 'VII-A',
+      ) &&
+      !directoryOtherClass.body.students.some(
+        (student: { name: string }) => student.name === 'Bagas Pratama',
+      ),
+    JSON.stringify(directoryOtherClass.body.students),
   );
   const existingGroup = directory.body.groups.find(
     (group: { name: string }) => group.name === 'Kelompok 4 - Hijau Lestari',

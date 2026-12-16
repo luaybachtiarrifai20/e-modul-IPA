@@ -1,6 +1,7 @@
 import { FileText, Sparkles, Upload } from 'lucide-react';
 import { useModuleStore } from '../../store/useModuleStore';
-import { FieldLabel, SectionCard, Select, StepHeader } from '../ui/primitives';
+import { useModuleReadOnly } from '../layout/ModuleReadOnlyContext';
+import { FieldLabel, SectionCard, Select, StepHeader, TextInput } from '../ui/primitives';
 import { StepFooter } from '../layout/StepFooter';
 import type { SolutionKey } from '../../types';
 
@@ -25,6 +26,7 @@ export function Step08Solutions() {
   const goToStep = useModuleStore((s) => s.goToStep);
   const completeAndNext = useModuleStore((s) => s.completeAndNext);
   const showToast = useModuleStore((s) => s.showToast);
+  const readOnly = useModuleReadOnly();
 
   return (
     <div className="space-y-6">
@@ -60,6 +62,7 @@ export function Step08Solutions() {
                       rows={3}
                       aria-label={`Rencana aksi ${principle.label}`}
                       value={solutions3R[principle.key].action}
+                      readOnly={readOnly}
                       onChange={(e) =>
                         updateSolutionCell(principle.key, 'action', e.target.value)
                       }
@@ -71,6 +74,7 @@ export function Step08Solutions() {
                       rows={3}
                       aria-label={`Aspek lingkungan ${principle.label}`}
                       value={solutions3R[principle.key].lingkungan}
+                      readOnly={readOnly}
                       onChange={(e) =>
                         updateSolutionCell(principle.key, 'lingkungan', e.target.value)
                       }
@@ -82,6 +86,7 @@ export function Step08Solutions() {
                       rows={3}
                       aria-label={`Aspek sosial ${principle.label}`}
                       value={solutions3R[principle.key].sosial}
+                      readOnly={readOnly}
                       onChange={(e) =>
                         updateSolutionCell(principle.key, 'sosial', e.target.value)
                       }
@@ -93,6 +98,7 @@ export function Step08Solutions() {
                       rows={3}
                       aria-label={`Aspek ekonomi ${principle.label}`}
                       value={solutions3R[principle.key].ekonomi}
+                      readOnly={readOnly}
                       onChange={(e) =>
                         updateSolutionCell(principle.key, 'ekonomi', e.target.value)
                       }
@@ -109,7 +115,11 @@ export function Step08Solutions() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-bold text-sm text-emerald-950 flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-emerald-600" aria-hidden="true" />
-              <span>Pengembangan &amp; Unggah Produk Kelompok</span>
+              <span>
+                {readOnly
+                  ? 'Pengembangan & Produk Kelompok'
+                  : 'Pengembangan & Unggah Produk Kelompok'}
+              </span>
             </h3>
             <span className="text-[11px] font-semibold bg-white text-emerald-800 px-2.5 py-0.5 rounded-full border border-emerald-200">
               Poster / Infografis / Video / Slogan / Prototipe
@@ -119,17 +129,21 @@ export function Step08Solutions() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <FieldLabel htmlFor="product-type">Bentuk / Jenis Produk</FieldLabel>
-              <Select
-                id="product-type"
-                value={studentProduct.type}
-                onChange={(e) => updateStudentProduct({ type: e.target.value })}
-              >
-                {PRODUCT_TYPES.map((type) => (
-                  <option key={type} value={type}>
-                    {type}
-                  </option>
-                ))}
-              </Select>
+              {readOnly ? (
+                <TextInput id="product-type" type="text" value={studentProduct.type} readOnly />
+              ) : (
+                <Select
+                  id="product-type"
+                  value={studentProduct.type}
+                  onChange={(e) => updateStudentProduct({ type: e.target.value })}
+                >
+                  {PRODUCT_TYPES.map((type) => (
+                    <option key={type} value={type}>
+                      {type}
+                    </option>
+                  ))}
+                </Select>
+              )}
             </div>
             <div>
               <FieldLabel htmlFor="product-title">Judul Produk / Karya</FieldLabel>
@@ -137,6 +151,7 @@ export function Step08Solutions() {
                 id="product-title"
                 type="text"
                 value={studentProduct.title}
+                readOnly={readOnly}
                 onChange={(e) => updateStudentProduct({ title: e.target.value })}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
@@ -149,6 +164,7 @@ export function Step08Solutions() {
               id="product-desc"
               rows={3}
               value={studentProduct.description}
+              readOnly={readOnly}
               onChange={(e) => updateStudentProduct({ description: e.target.value })}
               className="w-full p-3 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
             />
@@ -159,24 +175,26 @@ export function Step08Solutions() {
               <FileText className="w-4 h-4 text-emerald-600 shrink-0" aria-hidden="true" />
               <span className="font-semibold text-slate-700 shrink-0">File Terlampir:</span>
               <span className="text-emerald-700 font-bold truncate">
-                {studentProduct.fileName}
+                {studentProduct.fileName || 'Belum ada file produk.'}
               </span>
             </div>
-            <label className="inline-flex items-center gap-1.5 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl cursor-pointer shrink-0">
-              <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Unggah File Produk</span>
-              <input
-                type="file"
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) {
-                    updateStudentProduct({ fileName: file.name, submitted: true });
-                    showToast('File produk berhasil diunggah ke ruang galeri!');
-                  }
-                }}
-              />
-            </label>
+            {readOnly ? null : (
+              <label className="inline-flex items-center gap-1.5 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl cursor-pointer shrink-0">
+                <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Unggah File Produk</span>
+                <input
+                  type="file"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) {
+                      updateStudentProduct({ fileName: file.name, submitted: true });
+                      showToast('File produk berhasil diunggah ke ruang galeri!');
+                    }
+                  }}
+                />
+              </label>
+            )}
           </div>
         </div>
 

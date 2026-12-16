@@ -239,7 +239,7 @@ export function GuruReviewBar({ role, onModeChange }: GuruReviewBarProps) {
               <p className="text-[11px] text-purple-100/85 leading-snug max-w-2xl">
                 {reviewing
                   ? `Menampilkan isi modul milik ${selected?.name ?? 'siswa'}. Seluruh tahap dibuka untuk diperiksa, namun tidak dapat diubah.`
-                  : 'Anda melihat modul persis seperti yang dilihat siswa. Pilih siswa di kanan untuk memeriksa hasil pekerjaannya (Cek Modul).'}
+                  : 'Pratinjau baca-saja: guru tidak dapat mengubah jawaban atau mengunggah berkas. Pilih siswa di kanan untuk memeriksa hasil pekerjaannya (Cek Modul).'}
               </p>
             </div>
           </div>

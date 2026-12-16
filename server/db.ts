@@ -10,12 +10,32 @@ db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
 
 const SCHEMA = `
+CREATE TABLE IF NOT EXISTS schools (
+  id         TEXT PRIMARY KEY,
+  name       TEXT NOT NULL,
+  code       TEXT NOT NULL UNIQUE,
+  is_active  INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS classes (
+  id         TEXT PRIMARY KEY,
+  school_id  TEXT NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+  name       TEXT NOT NULL,
+  code       TEXT NOT NULL UNIQUE,
+  teacher_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL,
+  UNIQUE (school_id, name)
+);
+
 CREATE TABLE IF NOT EXISTS users (
   id              TEXT PRIMARY KEY,
   email           TEXT NOT NULL UNIQUE,
   password_hash   TEXT NOT NULL,
   name            TEXT NOT NULL,
   role            TEXT NOT NULL CHECK (role IN ('siswa','guru','superadmin')),
+  school_id       TEXT,
+  class_id        TEXT,
   class_name      TEXT,
   group_name      TEXT,
   group_members   TEXT,
@@ -60,19 +80,29 @@ CREATE TABLE IF NOT EXISTS audit_logs (
 
 CREATE INDEX IF NOT EXISTS idx_users_role ON users(role);
 CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_logs(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_classes_school ON classes(school_id);
 `;
 
 export function initSchema(): void {
   db.exec(SCHEMA);
 
-  // Migrasi ringan: database lama belum memiliki kolom approval_status.
+  // Migrasi ringan: database lama belum memiliki kolom-kolom baru.
   const columns = db.prepare('PRAGMA table_info(users)').all() as { name: string }[];
-  if (!columns.some((column) => column.name === 'approval_status')) {
+  const hasColumn = (name: string) => columns.some((column) => column.name === name);
+  if (!hasColumn('approval_status')) {
     db.exec(
       "ALTER TABLE users ADD COLUMN approval_status TEXT NOT NULL DEFAULT 'approved'",
     );
   }
+  if (!hasColumn('school_id')) {
+    db.exec('ALTER TABLE users ADD COLUMN school_id TEXT');
+  }
+  if (!hasColumn('class_id')) {
+    db.exec('ALTER TABLE users ADD COLUMN class_id TEXT');
+  }
   db.exec('CREATE INDEX IF NOT EXISTS idx_users_approval ON users(approval_status)');
+  db.exec('CREATE INDEX IF NOT EXISTS idx_users_school ON users(school_id)');
+  db.exec('CREATE INDEX IF NOT EXISTS idx_users_class ON users(class_id)');
 }
 
 export const DEFAULT_SETTINGS: Record<string, string> = {

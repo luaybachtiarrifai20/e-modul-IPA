@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { GraduationCap, Heart, Send, Star } from 'lucide-react';
 import { useModuleStore } from '../../store/useModuleStore';
+import { useModuleReadOnly } from '../layout/ModuleReadOnlyContext';
 import { SectionCard, StepHeader } from '../ui/primitives';
 import { StepFooter } from '../layout/StepFooter';
 
@@ -14,6 +15,7 @@ export function Step09Presentation() {
   const likePeerProject = useModuleStore((s) => s.likePeerProject);
   const goToStep = useModuleStore((s) => s.goToStep);
   const completeAndNext = useModuleStore((s) => s.completeAndNext);
+  const readOnly = useModuleReadOnly();
 
   const [ownComment, setOwnComment] = useState('');
   const [peerComments, setPeerComments] = useState<Record<string, string>>({});
@@ -78,30 +80,32 @@ export function Step09Presentation() {
                 </div>
               ))}
             </div>
-            <form
-              className="flex gap-2 pt-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                addOwnComment(ownComment);
-                setOwnComment('');
-              }}
-            >
-              <input
-                type="text"
-                value={ownComment}
-                onChange={(e) => setOwnComment(e.target.value)}
-                placeholder="Tuliskan tanggapan atau jawaban atas pertanyaan teman..."
-                aria-label="Tanggapan presentasi kelompok sendiri"
-                className="flex-1 px-3.5 py-2 rounded-xl border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
-              />
-              <button
-                type="submit"
-                className="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2 rounded-xl cursor-pointer"
+            {readOnly ? null : (
+              <form
+                className="flex gap-2 pt-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  addOwnComment(ownComment);
+                  setOwnComment('');
+                }}
               >
-                <Send className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Kirim</span>
-              </button>
-            </form>
+                <input
+                  type="text"
+                  value={ownComment}
+                  onChange={(e) => setOwnComment(e.target.value)}
+                  placeholder="Tuliskan tanggapan atau jawaban atas pertanyaan teman..."
+                  aria-label="Tanggapan presentasi kelompok sendiri"
+                  className="flex-1 px-3.5 py-2 rounded-xl border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2 rounded-xl cursor-pointer"
+                >
+                  <Send className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Kirim</span>
+                </button>
+              </form>
+            )}
           </div>
         </div>
 
@@ -128,14 +132,21 @@ export function Step09Presentation() {
                   <div className="text-[11px] bg-emerald-50 text-emerald-800 border border-emerald-200 px-2.5 py-1.5 rounded-lg">
                     <strong>Dampak ESD:</strong> {peer.esdHighlight}
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => likePeerProject(peer.id)}
-                    className="inline-flex items-center gap-1.5 text-[11px] font-bold text-rose-600 hover:text-rose-700 bg-white border border-rose-200 px-2.5 py-1 rounded-lg cursor-pointer"
-                  >
-                    <Heart className="w-3 h-3" aria-hidden="true" />
-                    <span>{peer.likes} Suka</span>
-                  </button>
+                  {readOnly ? (
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-rose-600 bg-white border border-rose-200 px-2.5 py-1 rounded-lg">
+                      <Heart className="w-3 h-3" aria-hidden="true" />
+                      <span>{peer.likes} Suka</span>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => likePeerProject(peer.id)}
+                      className="inline-flex items-center gap-1.5 text-[11px] font-bold text-rose-600 hover:text-rose-700 bg-white border border-rose-200 px-2.5 py-1 rounded-lg cursor-pointer"
+                    >
+                      <Heart className="w-3 h-3" aria-hidden="true" />
+                      <span>{peer.likes} Suka</span>
+                    </button>
+                  )}
                 </div>
 
                 <div className="space-y-2 pt-2 border-t border-slate-200/80">
@@ -149,31 +160,33 @@ export function Step09Presentation() {
                     </div>
                   ))}
 
-                  <form
-                    className="flex gap-1.5"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      addPeerComment(peer.id, peerComments[peer.id] ?? '');
-                      setPeerComments({ ...peerComments, [peer.id]: '' });
-                    }}
-                  >
-                    <input
-                      type="text"
-                      value={peerComments[peer.id] ?? ''}
-                      onChange={(e) =>
-                        setPeerComments({ ...peerComments, [peer.id]: e.target.value })
-                      }
-                      placeholder="Ajukan pertanyaan/komentar..."
-                      aria-label={`Komentar untuk ${peer.groupName}`}
-                      className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                    />
-                    <button
-                      type="submit"
-                      className="bg-slate-800 hover:bg-slate-900 text-white px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                  {readOnly ? null : (
+                    <form
+                      className="flex gap-1.5"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        addPeerComment(peer.id, peerComments[peer.id] ?? '');
+                        setPeerComments({ ...peerComments, [peer.id]: '' });
+                      }}
                     >
-                      Kirim
-                    </button>
-                  </form>
+                      <input
+                        type="text"
+                        value={peerComments[peer.id] ?? ''}
+                        onChange={(e) =>
+                          setPeerComments({ ...peerComments, [peer.id]: e.target.value })
+                        }
+                        placeholder="Ajukan pertanyaan/komentar..."
+                        aria-label={`Komentar untuk ${peer.groupName}`}
+                        className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      />
+                      <button
+                        type="submit"
+                        className="bg-slate-800 hover:bg-slate-900 text-white px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                      >
+                        Kirim
+                      </button>
+                    </form>
+                  )}
                 </div>
               </div>
             ))}

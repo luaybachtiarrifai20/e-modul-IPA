@@ -19,7 +19,13 @@ import {
   X,
 } from 'lucide-react';
 import { api, ApiError } from '../../lib/api';
-import type { AdminUser, AdminUsersResponse, Role } from '../../lib/apiTypes';
+import type {
+  AdminUser,
+  AdminUsersResponse,
+  Role,
+  SchoolRecord,
+  SchoolsResponse,
+} from '../../lib/apiTypes';
 import { useAuthStore, ROLE_LABEL } from '../../store/useAuthStore';
 import { cn } from '../../lib/cn';
 
@@ -29,6 +35,7 @@ interface UserFormState {
   email: string;
   password: string;
   role: Role;
+  schoolId: string;
   className: string;
   groupName: string;
   groupMembers: string;
@@ -40,6 +47,7 @@ const EMPTY_FORM: UserFormState = {
   email: '',
   password: '',
   role: 'siswa',
+  schoolId: '',
   className: '',
   groupName: '',
   groupMembers: '',
@@ -110,6 +118,7 @@ export function AdminUsersPage() {
   const [form, setForm] = useState<UserFormState | null>(null);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [schools, setSchools] = useState<SchoolRecord[]>([]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -136,6 +145,15 @@ export function AdminUsersPage() {
   }, [load]);
 
   useEffect(() => {
+    api
+      .get<SchoolsResponse>('/admin/schools')
+      .then((response) => setSchools(response.schools))
+      .catch(() => {
+        /* daftar sekolah opsional pada formulir pengguna */
+      });
+  }, []);
+
+  useEffect(() => {
     if (!notice) return;
     const timer = window.setTimeout(() => setNotice(null), 3500);
     return () => window.clearTimeout(timer);
@@ -157,6 +175,7 @@ export function AdminUsersPage() {
       email: user.email,
       password: '',
       role: user.role,
+      schoolId: user.schoolId ?? '',
       className: user.className ?? '',
       groupName: user.groupName ?? '',
       groupMembers: user.groupMembers ?? '',
@@ -171,10 +190,13 @@ export function AdminUsersPage() {
     setFormError(null);
 
     try {
+      const schoolField =
+        form.role === 'superadmin' ? {} : { schoolId: form.schoolId };
       if (form.id) {
         const payload: Record<string, unknown> = {
           name: form.name,
           role: form.role,
+          ...schoolField,
           ...studentFieldsFor(form),
           isActive: form.isActive,
         };
@@ -187,6 +209,7 @@ export function AdminUsersPage() {
           email: form.email,
           password: form.password,
           role: form.role,
+          ...schoolField,
           ...studentFieldsFor(form),
           isActive: form.isActive,
         });
@@ -468,6 +491,11 @@ export function AdminUsersPage() {
                     <td className="p-3">
                       <span className="font-bold text-slate-800 block">{user.name}</span>
                       <span className="text-[11px] text-slate-500">{user.email}</span>
+                      {user.schoolName ? (
+                        <span className="block text-[10px] text-slate-400 mt-0.5">
+                          {user.schoolName}
+                        </span>
+                      ) : null}
                     </td>
                     <td className="p-3">
                       <span
@@ -777,6 +805,27 @@ export function AdminUsersPage() {
                   />
                   <span>{ROLE_HINT[form.role]}</span>
                 </p>
+
+                {form.role !== 'superadmin' ? (
+                  <div className="sm:col-span-2">
+                    <label htmlFor="u-school" className="block text-xs font-bold text-slate-700 mb-1">
+                      Sekolah
+                    </label>
+                    <select
+                      id="u-school"
+                      value={form.schoolId}
+                      onChange={(e) => setForm({ ...form, schoolId: e.target.value })}
+                      className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-rose-500"
+                    >
+                      <option value="">— pilih sekolah (opsional) —</option>
+                      {schools.map((school) => (
+                        <option key={school.id} value={school.id}>
+                          {school.name} ({school.code})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ) : null}
 
                 {form.role === 'siswa' ? (
                   <>

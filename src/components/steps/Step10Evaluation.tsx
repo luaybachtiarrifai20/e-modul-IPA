@@ -6,9 +6,11 @@ import {
   CircleX,
   ClipboardCheck,
   Download,
+  Eye,
   GraduationCap,
 } from 'lucide-react';
 import { useModuleStore } from '../../store/useModuleStore';
+import { useModuleReadOnly } from '../layout/ModuleReadOnlyContext';
 import { QUIZ_QUESTIONS } from '../../lib/data/quiz';
 import {
   FieldLabel,
@@ -29,6 +31,7 @@ export function Step10Evaluation() {
   const submitQuiz = useModuleStore((s) => s.submitQuiz);
   const setReflectionText = useModuleStore((s) => s.setReflectionText);
   const goToStep = useModuleStore((s) => s.goToStep);
+  const readOnly = useModuleReadOnly();
 
   const quizScore = useMemo(() => {
     const correct = QUIZ_QUESTIONS.filter(
@@ -83,12 +86,14 @@ export function Step10Evaluation() {
                     <button
                       key={optionIndex}
                       type="button"
-                      disabled={quizSubmitted}
-                      onClick={() => setQuizAnswer(question.id, optionIndex)}
+                      disabled={quizSubmitted || readOnly}
+                      onClick={
+                        readOnly ? undefined : () => setQuizAnswer(question.id, optionIndex)
+                      }
                       className={cn(
                         'w-full text-left px-3.5 py-2.5 rounded-xl border text-xs transition-all flex items-center justify-between gap-2',
                         optionStyle,
-                        quizSubmitted ? 'cursor-default' : 'cursor-pointer',
+                        quizSubmitted || readOnly ? 'cursor-default' : 'cursor-pointer',
                       )}
                     >
                       <span>{option}</span>
@@ -125,25 +130,33 @@ export function Step10Evaluation() {
             id="reflection"
             rows={3}
             value={reflectionText}
+            readOnly={readOnly}
             onChange={(e) => setReflectionText(e.target.value)}
           />
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <GhostButton onClick={() => goToStep(9)}>
-            <ArrowLeft className="w-4 h-4" />
-            <span>Sebelumnya</span>
-          </GhostButton>
+        {readOnly ? (
+          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 text-[11px] text-slate-500">
+            <Eye className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>Mode baca-saja — jawaban kuis dan refleksi siswa tidak dapat diubah.</span>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <GhostButton onClick={() => goToStep(9)}>
+              <ArrowLeft className="w-4 h-4" />
+              <span>Sebelumnya</span>
+            </GhostButton>
 
-          <button
-            type="button"
-            onClick={submitQuiz}
-            className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-6 py-3 rounded-xl shadow-sm transition-all cursor-pointer"
-          >
-            <ClipboardCheck className="w-5 h-5" aria-hidden="true" />
-            <span>Selesaikan Evaluasi &amp; Lihat Hasil Akhir</span>
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={submitQuiz}
+              className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-6 py-3 rounded-xl shadow-sm transition-all cursor-pointer"
+            >
+              <ClipboardCheck className="w-5 h-5" aria-hidden="true" />
+              <span>Selesaikan Evaluasi &amp; Lihat Hasil Akhir</span>
+            </button>
+          </div>
+        )}
 
       </SectionCard>
 
@@ -164,14 +177,21 @@ export function Step10Evaluation() {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="inline-flex items-center gap-2 bg-white/15 hover:bg-white/25 text-white text-xs font-semibold px-4 py-2.5 rounded-xl border border-white/20 cursor-pointer"
-          >
-            <Download className="w-4 h-4" aria-hidden="true" />
-            <span>Cetak / Simpan Rapor</span>
-          </button>
+          {readOnly ? (
+            <span className="inline-flex items-center gap-2 bg-white/10 text-emerald-100/80 text-xs font-semibold px-4 py-2.5 rounded-xl border border-white/15">
+              <Download className="w-4 h-4" aria-hidden="true" />
+              <span>Gunakan menu Cetak browser untuk menyimpan rapor.</span>
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-2 bg-white/15 hover:bg-white/25 text-white text-xs font-semibold px-4 py-2.5 rounded-xl border border-white/20 cursor-pointer"
+            >
+              <Download className="w-4 h-4" aria-hidden="true" />
+              <span>Cetak / Simpan Rapor</span>
+            </button>
+          )}
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">

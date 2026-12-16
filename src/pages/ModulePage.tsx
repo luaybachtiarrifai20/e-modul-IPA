@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import { AppHeader } from '../components/layout/AppHeader';
 import { GuruReviewBar } from '../components/guru/GuruReviewBar';
 import type { ReviewModeInfo } from '../components/guru/GuruReviewBar';
+import { ModuleReadOnlyProvider } from '../components/layout/ModuleReadOnlyContext';
 import { StepSidebar } from '../components/layout/StepSidebar';
 import { EsdKpsPanel } from '../components/layout/EsdKpsPanel';
 import { Toast } from '../components/layout/Toast';
@@ -51,6 +52,8 @@ export function ModulePage() {
   const [mobilePanelOpen, setMobilePanelOpen] = useState(false);
 
   const isStudent = user?.role === 'siswa';
+  // Guru & super admin hanya boleh membaca isi modul (termasuk saat pratinjau).
+  const readOnly = !isStudent;
 
   const [review, setReview] = useState<ReviewModeInfo>({ active: false, studentName: null });
   const contentRef = useRef<HTMLDivElement | null>(null);
@@ -62,18 +65,20 @@ export function ModulePage() {
     setRole(isStudent ? 'siswa' : 'guru');
   }, [isStudent, setRole]);
 
-  // Modul menjadi baca-saja saat guru memeriksa hasil pekerjaan siswa (Cek Modul).
+  // Semua kontrol edit sudah dinonaktifkan/disembunyikan di tiap tahap saat guru
+  // melihat modul. Penanda berikut menjaga semantik baca-saja tanpa menghalangi
+  // guru menyeleksi teks atau mencetak rapor siswa.
   useEffect(() => {
     const element = contentRef.current;
     if (!element) return;
-    if (review.active) {
-      element.setAttribute('inert', '');
+    if (readOnly) {
       element.setAttribute('aria-readonly', 'true');
+      element.setAttribute('data-readonly', 'true');
     } else {
-      element.removeAttribute('inert');
       element.removeAttribute('aria-readonly');
+      element.removeAttribute('data-readonly');
     }
-  }, [review.active, currentStep]);
+  }, [readOnly]);
 
   // Nilai rubrik & arahan bimbingan dari server agar rapor siswa menampilkan
   // penilaian guru yang sebenarnya (bukan nilai contoh di perangkat).
@@ -173,29 +178,38 @@ export function ModulePage() {
 
       {!isStudent && user ? <GuruReviewBar role={user.role} onModeChange={setReview} /> : null}
 
-      <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-6 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <StepSidebar
-          className={`${mobileMenuOpen ? 'block' : 'hidden'} lg:block lg:col-span-3 lg:sticky lg:top-22`}
-        />
+      <ModuleReadOnlyProvider readOnly={readOnly}>
+        <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-6 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <StepSidebar
+            className={`${mobileMenuOpen ? 'block' : 'hidden'} lg:block lg:col-span-3 lg:sticky lg:top-22`}
+          />
 
-        <main className="lg:col-span-9 xl:col-span-6 space-y-5">
-          {review.active ? (
-            <div className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-[11px] sm:text-xs font-semibold text-amber-900 print:hidden">
-              Mode Cek Modul aktif — menampilkan pekerjaan {review.studentName ?? 'siswa'} dalam
-              mode baca-saja. Gunakan panel tahapan di kiri untuk berpindah tahap, lalu pilih
-              “Selesai Cek” pada bilah di atas untuk kembali.
+          <main className="lg:col-span-9 xl:col-span-6 space-y-5">
+            {readOnly && !review.active ? (
+              <div className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-[11px] sm:text-xs font-semibold text-amber-900 print:hidden">
+                Mode Pratinjau baca-saja — Guru hanya dapat melihat isi modul. Pilih siswa pada
+                bilah <strong>Mode Guru</strong> di atas untuk menampilkan jawaban siswa tertentu.
+              </div>
+            ) : null}
+
+            {review.active ? (
+              <div className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-[11px] sm:text-xs font-semibold text-amber-900 print:hidden">
+                Mode Cek Modul aktif — menampilkan pekerjaan {review.studentName ?? 'siswa'} dalam
+                mode baca-saja. Gunakan panel tahapan di kiri untuk berpindah tahap, lalu pilih
+                “Selesai Cek” pada bilah di atas untuk kembali.
+              </div>
+            ) : null}
+
+            <div ref={contentRef}>
+              <CurrentStepComponent />
             </div>
-          ) : null}
+          </main>
 
-          <div ref={contentRef}>
-            <CurrentStepComponent />
-          </div>
-        </main>
-
-        <aside className="hidden xl:block xl:col-span-3 sticky top-22 print:hidden">
-          <EsdKpsPanel />
-        </aside>
-      </div>
+          <aside className="hidden xl:block xl:col-span-3 sticky top-22 print:hidden">
+            <EsdKpsPanel />
+          </aside>
+        </div>
+      </ModuleReadOnlyProvider>
 
       {mobilePanelOpen ? (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex justify-end xl:hidden">

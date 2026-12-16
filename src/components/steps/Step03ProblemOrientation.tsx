@@ -1,5 +1,6 @@
 import { CircleHelp, Eye, MessageSquare } from 'lucide-react';
 import { useModuleStore } from '../../store/useModuleStore';
+import { useModuleReadOnly } from '../layout/ModuleReadOnlyContext';
 import { PollutionIllustration } from '../illustrations/PollutionIllustration';
 import { FieldLabel, SectionCard, StepBadge, StepHeader, TextArea } from '../ui/primitives';
 import { StepFooter } from '../layout/StepFooter';
@@ -10,6 +11,7 @@ export function Step03ProblemOrientation() {
   const goToStep = useModuleStore((s) => s.goToStep);
   const completeAndNext = useModuleStore((s) => s.completeAndNext);
   const showToast = useModuleStore((s) => s.showToast);
+  const readOnly = useModuleReadOnly();
 
   const handleNext = () => {
     if (initialResponse.trim().length < 15) {
@@ -83,6 +85,7 @@ export function Step03ProblemOrientation() {
             id="initial-response"
             rows={4}
             value={initialResponse}
+            readOnly={readOnly}
             onChange={(e) => setInitialResponse(e.target.value)}
             placeholder="Tuliskan hasil pengamatan dan tanggapan awalmu mengenai dampak sampah tercampur..."
           />

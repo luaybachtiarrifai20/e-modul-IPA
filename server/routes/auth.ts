@@ -8,6 +8,7 @@ import { logAudit } from '../audit';
 import { requireAuth, signToken } from '../middleware/auth';
 import { toPublicUser, type UserRow } from '../types';
 import { demoCredentials } from '../seed';
+import { findClassByCode, findSchoolByCode } from '../schools';
 
 export const authRouter = Router();
 
@@ -101,7 +102,8 @@ const registerSchema = z.object({
   role: z.enum(['siswa', 'guru'], {
     message: 'Pendaftaran hanya untuk siswa atau guru.',
   }),
-  className: z.string().trim().max(40).optional().default(''),
+  schoolCode: z.string().trim().max(30).optional().default(''),
+  classCode: z.string().trim().max(30).optional().default(''),
   groupName: z.string().trim().max(120).optional().default(''),
   groupMembers: z.string().trim().max(400).optional().default(''),
 });
@@ -121,21 +123,53 @@ authRouter.post(
       );
     }
 
+    let schoolId: string | null = null;
+    let classId: string | null = null;
+    let className: string | null = null;
+    let groupName: string | null = null;
+    let groupMembers: string | null = null;
+
+    if (payload.role === 'guru') {
+      if (!payload.schoolCode.trim()) {
+        throw new HttpError(400, 'Kode sekolah wajib diisi untuk pendaftaran guru.');
+      }
+      const school = findSchoolByCode(payload.schoolCode);
+      if (!school || school.is_active !== 1) {
+        throw new HttpError(400, 'Kode sekolah tidak ditemukan atau sekolah tidak aktif.');
+      }
+      schoolId = school.id;
+    } else {
+      if (!payload.classCode.trim()) {
+        throw new HttpError(400, 'Kode kelas wajib diisi untuk pendaftaran siswa.');
+      }
+      const cls = findClassByCode(payload.classCode);
+      if (!cls || cls.school_active !== 1) {
+        throw new HttpError(400, 'Kode kelas tidak ditemukan atau kelas tidak aktif.');
+      }
+      schoolId = cls.school_id;
+      classId = cls.id;
+      className = cls.name;
+      groupName = payload.groupName || null;
+      groupMembers = payload.groupMembers || null;
+    }
+
     const id = randomUUID();
     const now = new Date().toISOString();
 
     db.prepare(
-      `INSERT INTO users (id, email, password_hash, name, role, class_name, group_name, group_members, is_active, approval_status, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 'pending', ?)`,
+      `INSERT INTO users (id, email, password_hash, name, role, school_id, class_id, class_name, group_name, group_members, is_active, approval_status, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'pending', ?)`,
     ).run(
       id,
       payload.email,
       hashPassword(payload.password),
       payload.name,
       payload.role,
-      payload.className ? payload.className : null,
-      payload.groupName ? payload.groupName : null,
-      payload.groupMembers ? payload.groupMembers : null,
+      schoolId,
+      classId,
+      className,
+      groupName,
+      groupMembers,
       now,
     );
 

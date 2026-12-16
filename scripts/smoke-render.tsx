@@ -6,6 +6,7 @@ import { renderToString } from 'react-dom/server';
 import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { useModuleStore } from '../src/store/useModuleStore';
+import { ModuleReadOnlyProvider } from '../src/components/layout/ModuleReadOnlyContext';
 import { Step01Welcome } from '../src/components/steps/Step01Welcome';
 import { Step02Objectives } from '../src/components/steps/Step02Objectives';
 import { Step03ProblemOrientation } from '../src/components/steps/Step03ProblemOrientation';
@@ -69,6 +70,32 @@ for (const stepId of Object.keys(STEP_COMPONENTS).map(Number)) {
   useModuleStore.setState({ currentStep: stepId });
   const StepComponent = STEP_COMPONENTS[stepId];
   check(`Step ${String(stepId).padStart(2, '0')}`, <StepComponent />);
+}
+
+console.log('\nSmoke test render (modul baca-saja guru):');
+const READ_ONLY_TEXT_STEPS = new Set([1, 3, 6, 7, 8, 10]);
+for (const stepId of Object.keys(STEP_COMPONENTS).map(Number)) {
+  useModuleStore.setState({ currentStep: stepId });
+  const StepComponent = STEP_COMPONENTS[stepId];
+  try {
+    const html = renderToString(
+      <ModuleReadOnlyProvider readOnly>
+        <StepComponent />
+      </ModuleReadOnlyProvider>,
+    );
+    if (html.includes('type="file"')) throw new Error('masih ada input unggah file');
+    if (/<form[\s>]/.test(html)) throw new Error('masih ada formulir isian');
+    if (html.includes('Periksa Jawaban Klasifikasi')) {
+      throw new Error('masih ada tombol periksa jawaban');
+    }
+    if (READ_ONLY_TEXT_STEPS.has(stepId) && !html.includes('readonly')) {
+      throw new Error('isian teks belum read-only');
+    }
+    console.log(`  OK   Baca-saja ${String(stepId).padStart(2, '0')}       ${html.length} chars`);
+  } catch (error) {
+    failures += 1;
+    console.error(`  FAIL Baca-saja tahap ${stepId}`, error);
+  }
 }
 
 console.log('\nSmoke test render (halaman):');

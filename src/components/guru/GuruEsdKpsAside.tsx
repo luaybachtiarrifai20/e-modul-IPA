@@ -66,19 +66,19 @@ export function GuruEsdKpsAside() {
         </div>
 
         <div className="p-3.5">
-          <p className="text-[11px] text-slate-500 mb-2.5">
+          <p className="text-[11px] text-slate-500 mb-2">
             Indikator proses yang menjadi acuan rubrik penilaian aktivitas siswa:
           </p>
-          <div className="grid grid-cols-1 gap-1.5">
+          <div className="grid grid-cols-2 gap-1.5">
             {KPS_LIST.map((kps) => (
               <div
                 key={kps.id}
-                className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg border bg-slate-50/60 border-slate-100 text-xs text-slate-600"
+                className="flex items-center gap-1.5 px-2 py-1 rounded-lg border bg-slate-50/60 border-slate-100 text-[11px] text-slate-600"
               >
-                <span className="w-5 h-5 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center text-[11px] font-bold shrink-0">
+                <span className="w-[1.125rem] h-[1.125rem] rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center text-[10px] font-bold shrink-0">
                   {kps.id}
                 </span>
-                <span>{kps.name}</span>
+                <span className="leading-tight">{kps.name}</span>
               </div>
             ))}
           </div>

@@ -2,6 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { db, DEFAULT_SETTINGS, initSchema } from './db';
 import { hashPassword } from './password';
 import { logAudit } from './audit';
+import {
+  ensureDefaultSchool,
+  findOrCreateClassByName,
+  syncSchoolMembership,
+} from './schools';
 import type { Role } from './types';
 
 interface SeedUser {
@@ -182,10 +187,11 @@ export function seedDatabase(): void {
   initSchema();
 
   const now = new Date().toISOString();
+  const defaultSchool = ensureDefaultSchool();
   const findUser = db.prepare('SELECT id FROM users WHERE email = ?');
   const insertUser = db.prepare(
-    `INSERT INTO users (id, email, password_hash, name, role, class_name, group_name, group_members, is_active, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
+    `INSERT INTO users (id, email, password_hash, name, role, school_id, class_id, class_name, group_name, group_members, is_active, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
   );
   const insertState = db.prepare(
     `INSERT INTO module_states (user_id, state_json, updated_at) VALUES (?, ?, ?)
@@ -204,13 +210,21 @@ export function seedDatabase(): void {
       if (existing) continue;
 
       const id = randomUUID();
+      const schoolId =
+        user.role === 'siswa' || user.role === 'guru' ? defaultSchool.id : null;
+      const classRow =
+        user.role === 'siswa' && user.className
+          ? findOrCreateClassByName(defaultSchool.id, user.className)
+          : null;
       insertUser.run(
         id,
         user.email,
         hashPassword(user.password),
         user.name,
         user.role,
-        user.className ?? null,
+        schoolId,
+        classRow?.id ?? null,
+        classRow?.name ?? null,
         user.groupName ?? null,
         user.groupMembers ?? null,
         now,
@@ -256,6 +270,8 @@ export function seedDatabase(): void {
   });
 
   seed();
+  // Lengkapi data lama yang belum terhubung ke sekolah/kelas.
+  syncSchoolMembership();
   return;
 }
 

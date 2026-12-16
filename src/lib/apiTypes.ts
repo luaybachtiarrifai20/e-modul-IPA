@@ -8,6 +8,8 @@ export interface AuthUser {
   email: string;
   name: string;
   role: Role;
+  schoolId: string | null;
+  classId: string | null;
   className: string | null;
   groupName: string | null;
   groupMembers: string | null;
@@ -28,7 +30,10 @@ export interface RegisterPayload {
   email: string;
   password: string;
   role: 'siswa' | 'guru';
-  className?: string;
+  /** Wajib untuk guru: kode sekolah dari super admin. */
+  schoolCode?: string;
+  /** Wajib untuk siswa: kode kelas dari guru sekolah. */
+  classCode?: string;
   groupName?: string;
   groupMembers?: string;
 }
@@ -108,8 +113,48 @@ export interface AdminOverviewResponse {
 }
 
 export interface AdminUser extends AuthUser {
+  schoolName: string | null;
   progress: ModuleProgress;
   grades: Grades | null;
+}
+
+/** Sekolah yang terdaftar pada konsol admin (`GET /api/admin/schools`). */
+export interface SchoolRecord {
+  id: string;
+  name: string;
+  code: string;
+  isActive: boolean;
+  createdAt: string;
+  classCount: number;
+  teacherCount: number;
+  studentCount: number;
+}
+
+export interface SchoolsResponse {
+  schools: SchoolRecord[];
+  message?: string;
+}
+
+export interface SchoolMutationResponse {
+  school: SchoolRecord;
+  message?: string;
+}
+
+/** Kelas yang dibuat guru beserta kode pendaftaran siswa. */
+export interface GuruClass {
+  id: string;
+  name: string;
+  code: string;
+  schoolId: string;
+  schoolName: string;
+  teacherId: string | null;
+  studentCount: number;
+  createdAt: string;
+}
+
+export interface GuruClassesResponse {
+  school: { id: string; name: string; code: string; isActive: boolean } | null;
+  classes: GuruClass[];
 }
 
 export interface AdminUsersResponse {

@@ -7,6 +7,7 @@ import { requireAuth, requireRole } from '../middleware/auth';
 import { logAudit, listAuditLogs } from '../audit';
 import { hashPassword } from '../password';
 import { summarizeState } from '../progress';
+import { ensureDefaultSchool, findOrCreateClassByName, type ClassRow } from '../schools';
 import { toPublicUser, type Role, type UserRow } from '../types';
 
 export const adminRouter = Router();
@@ -110,10 +111,12 @@ adminRouter.get(
 
     const rows = db
       .prepare(
-        `SELECT u.*, m.state_json, g.lkpd, g.eksperimen, g.produk, g.presentasi
+        `SELECT u.*, m.state_json, g.lkpd, g.eksperimen, g.produk, g.presentasi,
+                s.name AS school_name
          FROM users u
          LEFT JOIN module_states m ON m.user_id = u.id
          LEFT JOIN grades g ON g.student_id = u.id
+         LEFT JOIN schools s ON s.id = u.school_id
          ${where}
          ORDER BY CASE u.approval_status WHEN 'pending' THEN 0 WHEN 'rejected' THEN 1 ELSE 2 END,
                   u.role, u.name`,
@@ -124,10 +127,12 @@ adminRouter.get(
       eksperimen: number | null;
       produk: number | null;
       presentasi: number | null;
+      school_name: string | null;
     })[];
 
     const users = rows.map((row) => ({
       ...toPublicUser(row),
+      schoolName: row.school_name ?? null,
       progress: summarizeState(row.state_json),
       grades:
         row.role === 'siswa'
@@ -168,11 +173,43 @@ const createUserSchema = z.object({
   password: z.string().min(8, 'Password minimal 8 karakter.'),
   name: z.string().trim().min(2, 'Nama minimal 2 karakter.').max(120),
   role: z.enum(ROLE_VALUES),
+  schoolId: z.string().trim().max(80).optional().default(''),
+  classId: z.string().trim().max(80).optional().default(''),
   className: z.string().trim().max(40).optional().default(''),
   groupName: z.string().trim().max(120).optional().default(''),
   groupMembers: z.string().trim().max(400).optional().default(''),
   isActive: z.boolean().optional().default(true),
 });
+
+function requireSchoolExists(schoolId: string): void {
+  const school = db.prepare('SELECT id FROM schools WHERE id = ?').get(schoolId);
+  if (!school) throw new HttpError(422, 'Sekolah tidak ditemukan.');
+}
+
+function resolveStudentClass(
+  schoolId: string | null,
+  classId: string,
+  className: string,
+): { schoolId: string | null; classId: string | null; className: string | null } {
+  if (classId) {
+    const cls = db.prepare('SELECT * FROM classes WHERE id = ?').get(classId) as
+      | ClassRow
+      | undefined;
+    if (!cls) throw new HttpError(422, 'Kelas tidak ditemukan.');
+    if (schoolId && cls.school_id !== schoolId) {
+      throw new HttpError(422, 'Kelas tidak berasal dari sekolah yang dipilih.');
+    }
+    return { schoolId: cls.school_id, classId: cls.id, className: cls.name };
+  }
+  if (className) {
+    const targetSchool = schoolId || ensureDefaultSchool().id;
+    requireSchoolExists(targetSchool);
+    const cls = findOrCreateClassByName(targetSchool, className);
+    return { schoolId: targetSchool, classId: cls.id, className: cls.name };
+  }
+  if (schoolId) requireSchoolExists(schoolId);
+  return { schoolId, classId: null, className: null };
+}
 
 adminRouter.post(
   '/users',
@@ -183,16 +220,35 @@ adminRouter.post(
     const id = randomUUID();
     const isStudent = payload.role === 'siswa';
 
+    let schoolId: string | null = null;
+    let classId: string | null = null;
+    let className: string | null = null;
+    if (isStudent) {
+      const placement = resolveStudentClass(
+        payload.schoolId || null,
+        payload.classId,
+        payload.className,
+      );
+      schoolId = placement.schoolId;
+      classId = placement.classId;
+      className = placement.className;
+    } else if (payload.role === 'guru' && payload.schoolId) {
+      requireSchoolExists(payload.schoolId);
+      schoolId = payload.schoolId;
+    }
+
     db.prepare(
-      `INSERT INTO users (id, email, password_hash, name, role, class_name, group_name, group_members, is_active, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO users (id, email, password_hash, name, role, school_id, class_id, class_name, group_name, group_members, is_active, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).run(
       id,
       payload.email,
       hashPassword(payload.password),
       payload.name,
       payload.role,
-      isStudent ? payload.className || null : null,
+      schoolId,
+      classId,
+      className,
       isStudent ? payload.groupName || null : null,
       isStudent ? payload.groupMembers || null : null,
       payload.isActive ? 1 : 0,
@@ -215,6 +271,8 @@ adminRouter.post(
 const updateUserSchema = z.object({
   name: z.string().trim().min(2).max(120).optional(),
   role: z.enum(ROLE_VALUES).optional(),
+  schoolId: z.string().trim().max(80).optional(),
+  classId: z.string().trim().max(80).optional(),
   className: z.string().trim().max(40).optional(),
   groupName: z.string().trim().max(120).optional(),
   groupMembers: z.string().trim().max(400).optional(),
@@ -254,14 +312,56 @@ adminRouter.patch(
     const changes: Record<string, unknown> = {};
     if (payload.name !== undefined) changes.name = payload.name;
     if (payload.role !== undefined) changes.role = payload.role;
-    if (payload.className !== undefined) changes.class_name = payload.className || null;
-    if (payload.groupName !== undefined) changes.group_name = payload.groupName || null;
-    if (payload.groupMembers !== undefined) changes.group_members = payload.groupMembers || null;
-    // Kelas & kelompok hanya berlaku untuk siswa — kosongkan bila peran lain.
-    if (nextRole !== 'siswa') {
+
+    if (nextRole === 'siswa') {
+      if (payload.classId !== undefined) {
+        if (payload.classId) {
+          const placement = resolveStudentClass(
+            payload.schoolId ?? target.school_id,
+            payload.classId,
+            '',
+          );
+          changes.school_id = placement.schoolId;
+          changes.class_id = placement.classId;
+          changes.class_name = placement.className;
+        } else {
+          changes.class_id = null;
+          changes.class_name = payload.className || null;
+        }
+      } else if (payload.className !== undefined) {
+        if (payload.className) {
+          const placement = resolveStudentClass(
+            payload.schoolId ?? target.school_id,
+            '',
+            payload.className,
+          );
+          changes.school_id = placement.schoolId;
+          changes.class_id = placement.classId;
+          changes.class_name = placement.className;
+        } else {
+          changes.class_id = null;
+          changes.class_name = null;
+        }
+      } else if (payload.schoolId !== undefined) {
+        if (payload.schoolId) requireSchoolExists(payload.schoolId);
+        changes.school_id = payload.schoolId || null;
+      }
+      if (payload.groupName !== undefined) changes.group_name = payload.groupName || null;
+      if (payload.groupMembers !== undefined) changes.group_members = payload.groupMembers || null;
+    } else {
+      // Kelas & kelompok hanya berlaku untuk siswa.
+      changes.class_id = null;
       changes.class_name = null;
       changes.group_name = null;
       changes.group_members = null;
+      if (nextRole === 'guru') {
+        if (payload.schoolId !== undefined) {
+          if (payload.schoolId) requireSchoolExists(payload.schoolId);
+          changes.school_id = payload.schoolId || null;
+        }
+      } else {
+        changes.school_id = null;
+      }
     }
     if (payload.approvalStatus !== undefined) changes.approval_status = payload.approvalStatus;
     if (payload.isActive !== undefined) changes.is_active = payload.isActive ? 1 : 0;

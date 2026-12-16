@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Check,
   CircleCheck,
+  Eye,
   Leaf,
   Loader2,
   Play,
@@ -16,12 +17,13 @@ import {
 } from 'lucide-react';
 import { useModuleStore } from '../../store/useModuleStore';
 import { useAuthStore } from '../../store/useAuthStore';
+import { useModuleReadOnly } from '../layout/ModuleReadOnlyContext';
 import { api } from '../../lib/api';
 import { ESD_PILLARS } from '../../lib/data/esd-pillars';
 import { FieldLabel, SectionCard, TextInput } from '../ui/primitives';
 import { cn } from '../../lib/cn';
 import type { DirectoryGroup, DirectoryResponse } from '../../lib/apiTypes';
-import type { EsdPillarId } from '../../types';
+import type { EsdPillarId, StudentProfile } from '../../types';
 
 type GroupMode = 'existing' | 'new';
 
@@ -54,6 +56,7 @@ export function Step01Welcome() {
   const showToast = useModuleStore((s) => s.showToast);
 
   const isStudent = user?.role === 'siswa';
+  const readOnly = useModuleReadOnly();
   const [mode, setMode] = useState<GroupMode>('existing');
   const [directory, setDirectory] = useState<DirectoryResponse | null>(null);
   const [loadingDirectory, setLoadingDirectory] = useState(false);
@@ -72,23 +75,32 @@ export function Step01Welcome() {
     setLoadingDirectory(true);
     setDirectoryError(null);
     try {
-      const className = studentProfile.className.trim();
-      const query = className ? `?className=${encodeURIComponent(className)}` : '';
-      const response = await api.get<DirectoryResponse>(`/directory${query}`);
+      const response = await api.get<DirectoryResponse>('/directory');
       setDirectory(response);
     } catch {
       setDirectoryError('Gagal memuat daftar kelompok. Periksa koneksi lalu muat ulang.');
     } finally {
       setLoadingDirectory(false);
     }
-  }, [isStudent, studentProfile.className]);
+  }, [isStudent]);
 
-  // Muat direktori saat kelas berubah (di-debounce agar tidak membanjiri server).
+  // Muat direktori kelompok sesuai kelas & sekolah akun siswa.
   useEffect(() => {
     if (!isStudent) return;
     const timer = window.setTimeout(() => void loadDirectory(), 500);
     return () => window.clearTimeout(timer);
   }, [isStudent, loadDirectory]);
+
+  // Identitas siswa mengikuti akun (termasuk kelas dari kode kelas pendaftaran).
+  useEffect(() => {
+    if (!isStudent || !user) return;
+    const patch: Partial<StudentProfile> = {};
+    if (user.name && studentProfile.name !== user.name) patch.name = user.name;
+    if (user.className && studentProfile.className !== user.className) {
+      patch.className = user.className;
+    }
+    if (Object.keys(patch).length > 0) updateStudentProfile(patch);
+  }, [isStudent, user, studentProfile.name, studentProfile.className, updateStudentProfile]);
 
   // Siswa yang login otomatis tercatat sebagai anggota kelompoknya sendiri.
   useEffect(() => {
@@ -179,6 +191,7 @@ export function Step01Welcome() {
               id="student-name"
               type="text"
               value={studentProfile.name}
+              readOnly={readOnly}
               onChange={(e) => updateStudentProfile({ name: e.target.value })}
               placeholder="Masukkan nama lengkap..."
             />
@@ -190,9 +203,15 @@ export function Step01Welcome() {
               type="text"
               list="student-class-options"
               value={studentProfile.className}
+              readOnly={readOnly || isStudent}
               onChange={(e) => updateStudentProfile({ className: e.target.value })}
               placeholder="Contoh: VII-A"
             />
+            {isStudent ? (
+              <p className="text-[11px] text-slate-500 mt-1">
+                Kelas mengikuti akun yang mendaftar dengan kode kelas dari guru.
+              </p>
+            ) : null}
             <datalist id="student-class-options">
               {(directory?.classes ?? []).map((classOption) => (
                 <option key={classOption} value={classOption} />
@@ -462,14 +481,21 @@ export function Step01Welcome() {
           <span className="text-xs text-slate-500">
             * Data ini otomatis tercatat pada LKPD Digital dan Sertifikat Akhir.
           </span>
-          <button
-            type="button"
-            onClick={handleStart}
-            className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-6 py-3 rounded-xl shadow-sm transition-all cursor-pointer"
-          >
-            <Play className="w-4 h-4 fill-current" aria-hidden="true" />
-            <span>Masuk &amp; Mulai Belajar</span>
-          </button>
+          {readOnly ? (
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500">
+              <Eye className="w-4 h-4" aria-hidden="true" />
+              Mode baca-saja — identitas siswa tidak dapat diubah.
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={handleStart}
+              className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-6 py-3 rounded-xl shadow-sm transition-all cursor-pointer"
+            >
+              <Play className="w-4 h-4 fill-current" aria-hidden="true" />
+              <span>Masuk &amp; Mulai Belajar</span>
+            </button>
+          )}
         </div>
       </SectionCard>
 

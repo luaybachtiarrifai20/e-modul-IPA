@@ -71,13 +71,19 @@ moduleStateRouter.get(
   requireAuth,
   requireRole('guru', 'superadmin'),
   asyncHandler(async (req, res) => {
+    const viewer = req.user as UserRow;
+    const scopeClause =
+      viewer.role === 'superadmin' ? '' : ' AND u.school_id = ?';
+    const params: unknown[] = [req.params.studentId];
+    if (viewer.role !== 'superadmin') params.push(viewer.school_id ?? '');
+
     const row = db
       .prepare(
         `SELECT u.id, u.name, u.email, u.class_name, m.state_json, m.updated_at
          FROM users u LEFT JOIN module_states m ON m.user_id = u.id
-         WHERE u.id = ? AND u.role = 'siswa'`,
+         WHERE u.id = ? AND u.role = 'siswa'${scopeClause}`,
       )
-      .get(req.params.studentId) as
+      .get(...params) as
       | {
           id: string;
           name: string;

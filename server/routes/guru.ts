@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
 import { db } from '../db';
@@ -5,6 +6,7 @@ import { asyncHandler, HttpError } from '../http';
 import { requireAuth, requireRole } from '../middleware/auth';
 import { logAudit } from '../audit';
 import { summarizeState } from '../progress';
+import { generateClassCode, type ClassRow, type SchoolRow } from '../schools';
 import type { GradesRow, UserRow } from '../types';
 
 export const guruRouter = Router();
@@ -41,6 +43,49 @@ const STUDENT_QUERY = `
   WHERE u.role = 'siswa'
 `;
 
+/** Guru hanya boleh mengakses siswa dari sekolahnya; super admin lintas sekolah. */
+function schoolScope(user: UserRow, alias = 'u'): { clause: string; params: unknown[] } {
+  if (user.role === 'superadmin') return { clause: '', params: [] };
+  return {
+    clause: ` AND ${alias}.school_id = ?`,
+    params: [user.school_id ?? ''],
+  };
+}
+
+function accessibleStudent(teacher: UserRow, studentId: string): { id: string } | undefined {
+  const scope = schoolScope(teacher);
+  return db
+    .prepare(`SELECT u.id FROM users u WHERE u.id = ? AND u.role = 'siswa'${scope.clause}`)
+    .get(studentId, ...scope.params) as { id: string } | undefined;
+}
+
+function listClassesForTeacher(teacher: UserRow) {
+  const scope = schoolScope(teacher, 'c');
+  return db
+    .prepare(
+      `SELECT c.*, s.name AS school_name,
+              (SELECT COUNT(*) FROM users u WHERE u.class_id = c.id AND u.role = 'siswa') AS student_count
+       FROM classes c
+       JOIN schools s ON s.id = c.school_id
+       WHERE 1 = 1${scope.clause}
+       ORDER BY s.name, c.name`,
+    )
+    .all(...scope.params) as (ClassRow & { school_name: string; student_count: number })[];
+}
+
+function serializeClass(row: ClassRow & { school_name: string; student_count: number }) {
+  return {
+    id: row.id,
+    name: row.name,
+    code: row.code,
+    schoolId: row.school_id,
+    schoolName: row.school_name,
+    teacherId: row.teacher_id,
+    studentCount: row.student_count,
+    createdAt: row.created_at,
+  };
+}
+
 function mapStudent(row: StudentJoinRow) {
   const progress = summarizeState(row.state_json);
   const grades = {
@@ -74,10 +119,12 @@ function mapStudent(row: StudentJoinRow) {
 guruRouter.get(
   '/students',
   asyncHandler(async (req, res) => {
+    const teacher = req.user as UserRow;
     const className = typeof req.query.className === 'string' ? req.query.className : '';
+    const scope = schoolScope(teacher);
     const rows = db
-      .prepare(`${STUDENT_QUERY} ORDER BY u.class_name, u.name`)
-      .all() as StudentJoinRow[];
+      .prepare(`${STUDENT_QUERY}${scope.clause} ORDER BY u.class_name, u.name`)
+      .all(...scope.params) as StudentJoinRow[];
 
     const students = rows
       .map(mapStudent)
@@ -90,11 +137,106 @@ guruRouter.get(
 );
 
 guruRouter.get(
+  '/classes',
+  asyncHandler(async (req, res) => {
+    const teacher = req.user as UserRow;
+    const school =
+      teacher.school_id !== null
+        ? (db.prepare('SELECT * FROM schools WHERE id = ?').get(teacher.school_id) as
+            | SchoolRow
+            | undefined)
+        : undefined;
+    const classes = listClassesForTeacher(teacher);
+
+    res.json({
+      school: school
+        ? { id: school.id, name: school.name, code: school.code, isActive: school.is_active === 1 }
+        : null,
+      classes: classes.map(serializeClass),
+    });
+  }),
+);
+
+const createClassSchema = z.object({
+  name: z.string().trim().min(2, 'Nama kelas minimal 2 karakter.').max(60),
+});
+
+guruRouter.post(
+  '/classes',
+  asyncHandler(async (req, res) => {
+    const teacher = req.user as UserRow;
+    const payload = createClassSchema.parse(req.body);
+
+    if (teacher.role !== 'guru' || !teacher.school_id) {
+      throw new HttpError(400, 'Hanya guru yang terdaftar pada sekolah yang dapat membuat kelas.');
+    }
+
+    const duplicate = db
+      .prepare('SELECT id FROM classes WHERE school_id = ? AND LOWER(name) = LOWER(?)')
+      .get(teacher.school_id, payload.name) as { id: string } | undefined;
+    if (duplicate) {
+      throw new HttpError(409, 'Kelas dengan nama tersebut sudah ada di sekolah Anda.');
+    }
+
+    const id = randomUUID();
+    const code = generateClassCode();
+    db.prepare(
+      'INSERT INTO classes (id, school_id, name, code, teacher_id, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    ).run(id, teacher.school_id, payload.name, code, teacher.id, new Date().toISOString());
+
+    logAudit({
+      actorId: teacher.id,
+      actorEmail: teacher.email,
+      action: 'guru.create_class',
+      target: payload.name,
+      detail: `Kode kelas: ${code}`,
+    });
+
+    const created = listClassesForTeacher(teacher).find((row) => row.id === id);
+    res.status(201).json({ class: created ? serializeClass(created) : null });
+  }),
+);
+
+guruRouter.delete(
+  '/classes/:id',
+  asyncHandler(async (req, res) => {
+    const teacher = req.user as UserRow;
+    if (teacher.role !== 'guru' || !teacher.school_id) {
+      throw new HttpError(400, 'Hanya guru yang terdaftar pada sekolah yang dapat menghapus kelas.');
+    }
+
+    const cls = db
+      .prepare('SELECT * FROM classes WHERE id = ? AND school_id = ?')
+      .get(req.params.id, teacher.school_id) as ClassRow | undefined;
+    if (!cls) throw new HttpError(404, 'Kelas tidak ditemukan.');
+
+    const students = db
+      .prepare("SELECT COUNT(*) AS total FROM users WHERE class_id = ? AND role = 'siswa'")
+      .get(cls.id) as { total: number };
+    if (students.total > 0) {
+      throw new HttpError(400, 'Kelas masih memiliki siswa sehingga tidak dapat dihapus.');
+    }
+
+    db.prepare('DELETE FROM classes WHERE id = ?').run(cls.id);
+    logAudit({
+      actorId: teacher.id,
+      actorEmail: teacher.email,
+      action: 'guru.delete_class',
+      target: cls.name,
+      detail: `Kode kelas: ${cls.code}`,
+    });
+    res.json({ message: 'Kelas berhasil dihapus.' });
+  }),
+);
+
+guruRouter.get(
   '/students/:id',
   asyncHandler(async (req, res) => {
-    const row = db.prepare(`${STUDENT_QUERY} AND u.id = ?`).get(req.params.id) as
-      | StudentJoinRow
-      | undefined;
+    const teacher = req.user as UserRow;
+    const scope = schoolScope(teacher);
+    const row = db
+      .prepare(`${STUDENT_QUERY}${scope.clause} AND u.id = ?`)
+      .get(...scope.params, req.params.id) as StudentJoinRow | undefined;
     if (!row) throw new HttpError(404, 'Siswa tidak ditemukan.');
 
     const stateRow = db
@@ -123,9 +265,7 @@ guruRouter.put(
     const payload = gradeSchema.parse(req.body);
     const now = new Date().toISOString();
 
-    const exists = db
-      .prepare("SELECT id FROM users WHERE id = ? AND role = 'siswa'")
-      .get(req.params.id) as { id: string } | undefined;
+    const exists = accessibleStudent(teacher, String(req.params.id));
     if (!exists) throw new HttpError(404, 'Siswa tidak ditemukan.');
 
     db.prepare(
@@ -171,6 +311,9 @@ guruRouter.put(
     const { guidance } = guidanceSchema.parse(req.body);
     const now = new Date().toISOString();
 
+    const exists = accessibleStudent(teacher, String(req.params.id));
+    if (!exists) throw new HttpError(404, 'Siswa tidak ditemukan.');
+
     const existing = db
       .prepare('SELECT student_id FROM grades WHERE student_id = ?')
       .get(req.params.id) as { student_id: string } | undefined;
@@ -199,8 +342,16 @@ guruRouter.put(
 
 guruRouter.get(
   '/grades',
-  asyncHandler(async (_req, res) => {
-    const rows = db.prepare('SELECT * FROM grades').all() as GradesRow[];
+  asyncHandler(async (req, res) => {
+    const teacher = req.user as UserRow;
+    const scope = schoolScope(teacher);
+    const rows = db
+      .prepare(
+        `SELECT g.* FROM grades g
+         JOIN users u ON u.id = g.student_id
+         WHERE u.role = 'siswa'${scope.clause}`,
+      )
+      .all(...scope.params) as GradesRow[];
     res.json({ grades: rows });
   }),
 );

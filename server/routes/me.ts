@@ -65,9 +65,9 @@ const profileSchema = z.object({
 /**
  * Simpan identitas kelompok siswa yang sedang login (tahap 1).
  *
- * Data disimpan pada tabel `users` (bukan hanya state modul) supaya kelompok
- * yang dibuat siswa langsung muncul di direktori kelompok siswa lain dan pada
- * pemantauan dasbor guru.
+ * Kelas & sekolah siswa mengikuti akun (hasil pendaftaran dengan kode kelas),
+ * sehingga `className` dari klien diabaikan agar scoping kelas tidak bisa
+ * dimanipulasi.
  */
 meRouter.put(
   '/profile',
@@ -76,10 +76,7 @@ meRouter.put(
     const user = req.user as UserRow;
     const payload = profileSchema.parse(req.body);
 
-    db.prepare(
-      'UPDATE users SET class_name = ?, group_name = ?, group_members = ? WHERE id = ?',
-    ).run(
-      payload.className || null,
+    db.prepare('UPDATE users SET group_name = ?, group_members = ? WHERE id = ?').run(
       payload.groupName || null,
       payload.groupMembers || null,
       user.id,
@@ -90,7 +87,7 @@ meRouter.put(
       actorEmail: user.email,
       action: 'siswa.update_profile',
       target: payload.groupName || null,
-      detail: `Kelas ${payload.className || '-'} · ${payload.groupMembers || 'tanpa anggota'}`,
+      detail: `Kelas ${user.class_name || '-'} · ${payload.groupMembers || 'tanpa anggota'}`,
     });
 
     const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(user.id) as UserRow;
