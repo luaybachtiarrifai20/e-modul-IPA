@@ -364,6 +364,8 @@ function assertPendingBlocked(profile: UserDoc): void {
 async function requireProfile(): Promise<ProfileCtx> {
   ensureFirebase();
   const auth = getFirebaseAuth();
+  // Tunggu Firebase selesai memulihkan sesi dari penyimpanan browser (penting saat reload).
+  await auth.authStateReady();
   const firebaseUser = auth.currentUser;
   if (!firebaseUser) {
     throw new ApiError(401, 'Token autentikasi tidak ditemukan.');
@@ -1237,6 +1239,7 @@ async function registerHandler(body: unknown) {
 async function authMeHandler() {
   ensureFirebase();
   const auth = getFirebaseAuth();
+  await auth.authStateReady();
   if (!auth.currentUser) throw new ApiError(401, 'Token autentikasi tidak ditemukan.');
   const ctx = await requireProfile();
   return { user: mapUser(ctx.uid, ctx.profile) };
