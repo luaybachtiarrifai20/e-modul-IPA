@@ -41,6 +41,7 @@ interface UserFormState {
   groupName: string;
   groupMembers: string;
   isActive: boolean;
+  resetPassword: boolean;
 }
 
 const EMPTY_FORM: UserFormState = {
@@ -53,6 +54,7 @@ const EMPTY_FORM: UserFormState = {
   groupName: '',
   groupMembers: '',
   isActive: true,
+  resetPassword: false,
 };
 
 const ROLE_BADGE: Record<Role, string> = {
@@ -181,6 +183,7 @@ export function AdminUsersPage() {
       groupName: user.groupName ?? '',
       groupMembers: user.groupMembers ?? '',
       isActive: user.isActive,
+      resetPassword: false,
     });
   };
 
@@ -201,7 +204,7 @@ export function AdminUsersPage() {
           ...studentFieldsFor(form),
           isActive: form.isActive,
         };
-        if (form.password) payload.password = form.password;
+        if (form.resetPassword) payload.sendPasswordReset = true;
         await api.patch(`/admin/users/${form.id}`, payload);
         setNotice(`Akun ${form.name} berhasil diperbarui.`);
       } else {
@@ -647,7 +650,7 @@ export function AdminUsersPage() {
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
                   {form.id
-                    ? 'Kosongkan password bila tidak ingin mengubahnya.'
+                    ? 'Perbarui data akun atau kirim email reset password.'
                     : 'Password minimal 8 karakter.'}
                 </p>
               </div>
@@ -749,24 +752,42 @@ export function AdminUsersPage() {
                   />
                 </div>
 
-                <div>
-                  <label
-                    htmlFor="u-password"
-                    className="block text-xs font-bold text-slate-700 mb-1"
-                  >
-                    {form.id ? 'Password Baru (opsional)' : 'Password *'}
+                {form.id ? (
+                  <label className="sm:col-span-2 flex items-start gap-2 text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={form.resetPassword}
+                      onChange={(e) => setForm({ ...form, resetPassword: e.target.checked })}
+                      className="mt-0.5 w-4 h-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500"
+                    />
+                    <span>
+                      Kirim email reset password ke pengguna
+                      <span className="block text-[11px] font-normal text-slate-500 mt-0.5">
+                        Password tidak diubah langsung; pengguna mengatur password baru melalui
+                        tautan email Firebase.
+                      </span>
+                    </span>
                   </label>
-                  <input
-                    id="u-password"
-                    type="text"
-                    required={!form.id}
-                    autoComplete="new-password"
-                    value={form.password}
-                    onChange={(e) => setForm({ ...form, password: e.target.value })}
-                    placeholder={form.id ? 'biarkan kosong' : 'minimal 8 karakter'}
-                    className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500"
-                  />
-                </div>
+                ) : (
+                  <div>
+                    <label
+                      htmlFor="u-password"
+                      className="block text-xs font-bold text-slate-700 mb-1"
+                    >
+                      Password *
+                    </label>
+                    <input
+                      id="u-password"
+                      type="text"
+                      required
+                      autoComplete="new-password"
+                      value={form.password}
+                      onChange={(e) => setForm({ ...form, password: e.target.value })}
+                      placeholder="minimal 8 karakter"
+                      className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500"
+                    />
+                  </div>
+                )}
 
                 <div>
                   <label htmlFor="u-role" className="block text-xs font-bold text-slate-700 mb-1">

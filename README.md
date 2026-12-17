@@ -6,20 +6,25 @@ Sains (KPS) melalui 10 tahap pembelajaran, dengan **autentikasi nyata** dan tiga
 peran: **Siswa**, **Guru IPA**, dan **Super Admin**.
 
 Awalnya hanya satu widget *Full Page Embed* di Google Sites berisi file HTML
-tunggal; sekarang menjadi aplikasi Vite + React + TypeScript dengan backend
-Express + SQLite.
+tunggal; sekarang menjadi aplikasi Vite + React + TypeScript dengan **database
+Cloud Firestore** dan **autentikasi Firebase Authentication** (frontend langsung
+ke Firebase). Kode backend Express + SQLite lama tetap disimpan di `server/`
+hanya sebagai sumber migrasi data.
 
 ## Stack
 
 | Lapisan | Teknologi |
 |---|---|
 | Frontend | Vite 5, React 18, TypeScript (strict), Tailwind CSS 3, react-router-dom 7, zustand |
-| Backend | Express 4, better-sqlite3, JWT (`jsonwebtoken`), bcryptjs, zod |
-| Persistensi | SQLite (`server/data/app.db`) + cache `localStorage` untuk modul |
+| Auth | Firebase Authentication (Email/Password) |
+| Database | Cloud Firestore (`firebase` Web SDK) + Security Rules (`firestore.rules`) |
+| Kompatibilitas data | Lapisan adapter `src/lib/firebaseApi.ts` yang menggantikan seluruh endpoint `/api/*` |
+| Legacy/migrasi | Express 4 + better-sqlite3 (`server/data/app.db`) + skrip `scripts/migrate-sqlite-to-firestore.ts` |
 
 ## Akun dummy (siap pakai)
 
-Seeder membuat akun berikut otomatis saat server pertama kali dijalankan.
+Akun berikut dibuat pada Firebase Authentication + Firestore oleh skrip migrasi
+`npm run migrate:firestore` (password demo dipertahankan).
 
 | Peran | Email | Password | Nama |
 |---|---|---|---|
@@ -45,35 +50,87 @@ Halaman login menampilkan kartu akun dummy — klik kartu untuk mengisi form oto
 - Direktori kelompok siswa dibatasi ke **sekolah & kelas yang sama**; guru hanya melihat
   siswa dari sekolahnya sendiri, sedangkan super admin lintas sekolah.
 
+## Menyiapkan Firebase (wajib)
+
+1. Buat project baru di [Firebase Console](https://console.firebase.google.com).
+2. Aktifkan **Authentication → Sign-in method → Email/Password**.
+3. Buat database **Cloud Firestore** (mode produksi).
+4. Tambahkan aplikasi **Web** pada *Project settings*, lalu salin konfigurasinya ke
+   file `.env` (contoh tersedia di `.env.example`):
+
+   ```bash
+   cp .env.example .env
+   # isi VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_PROJECT_ID,
+   # VITE_FIREBASE_STORAGE_BUCKET, VITE_FIREBASE_MESSAGING_SENDER_ID, VITE_FIREBASE_APP_ID
+   ```
+
+5. Deploy Security Rules + index Firestore:
+
+   ```bash
+   npx firebase login
+   npx firebase use <project-id>
+   npm run deploy:rules
+   ```
+
+6. (Opsional) aktifkan Firebase Hosting untuk frontend:
+
+   ```bash
+   npm run build
+   npx firebase deploy --only hosting
+   ```
+
+### Migrasi database SQLite lama ke Firestore
+
+Skrip migrasi membaca `server/data/app.db` lalu membuat akun Firebase Auth dan
+seluruh koleksi Firestore (`schools`, `classes`, `groups`, `users`, direktori
+siswa, `moduleStates`, `grades`, `settings`, `auditLogs`, plus lookup kode
+sekolah/kelas).
+
+1. Unduh **Service Account JSON** dari *Project settings → Service accounts →
+   Generate new private key*. Simpan di luar git, misalnya `serviceAccountKey.json`
+   (sudah ada di `.gitignore`).
+2. Jalankan:
+
+   ```bash
+   FIREBASE_SERVICE_ACCOUNT=./serviceAccountKey.json npm run migrate:firestore
+   ```
+
+Catatan migrasi:
+- Hash password bcrypt lama tidak bisa diimpor ke Firebase Auth. Akun demo
+  memakai password demo pada tabel di atas; akun lain dibuat ulang dengan
+  password sementara dari env `MIGRATION_DEFAULT_PASSWORD` (default `Emodul#2024`)
+  — sebaiknya reset melalui fitur *Kirim email reset password* di Manajemen Pengguna.
+- Skrip aman dijalankan ulang; akun Firebase Auth yang sudah ada akan dipakai
+  kembali dan dokumen Firestore ditulis ulang.
+
 ## Menjalankan
 
 ```bash
 npm install
 
-# Development: Vite (5173) + API (4000) sekaligus
+# Development (Vite 5173 langsung ke Firebase)
 npm run dev
-
-# Terpisah
-npm run dev:web     # vite saja
-npm run api         # backend saja (http://localhost:4000)
 
 # Produksi
 npm run build       # typecheck + build frontend ke dist/
-npm run api         # backend sekaligus menyajikan dist/ (port 4000)
+npm run preview     # pratinjau hasil build
 ```
 
-Buka `http://localhost:5173` (dev) atau `http://localhost:4000` (produksi).
+Buka `http://localhost:5173` (dev) atau `http://localhost:4173` (preview).
 
-### Variabel lingkungan (opsional)
+### Variabel lingkungan Firebase (`.env`)
 
-| Variabel | Default | Keterangan |
-|---|---|---|
-| `PORT` | `4000` | Port API |
-| `JWT_SECRET` | `dev-secret-…` | **Wajib diganti di produksi** |
-| `JWT_EXPIRES_IN` | `12h` | Masa berlaku token |
-| `DB_PATH` | `server/data/app.db` | Lokasi file SQLite |
-| `BCRYPT_ROUNDS` | `10` | Cost hashing password |
-| `DEMO_MODE` | aktif | `false` untuk menyembunyikan endpoint akun demo |
+| Variabel | Keterangan |
+|---|---|
+| `VITE_FIREBASE_API_KEY` | API key Web app Firebase |
+| `VITE_FIREBASE_AUTH_DOMAIN` | `<project-id>.firebaseapp.com` |
+| `VITE_FIREBASE_PROJECT_ID` | ID project Firebase |
+| `VITE_FIREBASE_STORAGE_BUCKET` | Bucket default Firebase |
+| `VITE_FIREBASE_MESSAGING_SENDER_ID` | Sender ID |
+| `VITE_FIREBASE_APP_ID` | App ID Web |
+| `FIREBASE_SERVICE_ACCOUNT` | Path Service Account JSON (hanya untuk migrasi) |
+| `MIGRATION_DEFAULT_PASSWORD` | Password sementara akun non-demo saat migrasi |
+| `DB_PATH` | Lokasi SQLite sumber migrasi (default `server/data/app.db`) |
 
 ## Halaman & Hak Akses
 
@@ -87,7 +144,7 @@ Buka `http://localhost:5173` (dev) atau `http://localhost:4000` (produksi).
 | `/guru` | guru, superadmin | **Dasbor fasilitator**: kelola kelas + kode kelas, banner panel guru, pemantauan progres aktivitas kelompok, panel ESD/KPS, **Bimbingan & Arahan** (+pemilih siswa), **Penilaian 4 rubrik** (+pemilih siswa) |
 | `/guru/siswa/:id` | guru, superadmin | **Halaman hasil siswa**: rapor lengkap (progres, 4 rubrik, umpan balik, arahan, LKPD, eksperimen, produk, kuis) |
 | `/admin` | superadmin | Konsol Super Admin → dialihkan ke **Manajemen Pengguna** (`/admin/users`) |
-| `/admin/users` | superadmin | **Manajemen Pengguna**: lihat, cari, filter per peran, **pilih baris untuk edit**, tambah pengguna, aktif/nonaktif, ganti password, hapus, plus tautan hasil & cek modul siswa |
+| `/admin/users` | superadmin | **Manajemen Pengguna**: lihat, cari, filter per peran, **pilih baris untuk edit**, tambah pengguna, aktif/nonaktif, kirim email reset password, hapus, plus tautan hasil & cek modul siswa |
 | `/admin/classes` | superadmin | **Manajemen Kelas**: CRUD kelas (nama, kode kelas, sekolah, guru pengampu, jumlah siswa/kelompok) |
 | `/admin/groups` | superadmin | **Manajemen Kelompok**: CRUD kelompok per kelas (nama, kelas/sekolah, anggota) |
 | `/admin/overview` | superadmin | Ringkasan statistik + aktivitas terbaru |
@@ -101,23 +158,22 @@ Buka `http://localhost:5173` (dev) atau `http://localhost:4000` (produksi).
 2. Isi nama lengkap, email, password (minimal 8 karakter) + konfirmasi, plus:
    - **Guru**: *Kode Sekolah* (dari super admin) — wajib.
    - **Siswa**: *Kode Kelas* (dari guru) — wajib; nama kelompok & anggota opsional.
-3. Server memvalidasi input dengan zod, menolak **email duplikat (409)**, peran di
-   luar siswa/guru **(422)**, serta kode sekolah/kelas yang tidak valid **(400)**.
-   Akun baru dibuat dengan `approval_status = 'pending'` dan **belum mendapat
-   sesi/token**.
+3. Adapter memvalidasi input, menolak **email duplikat (409)**, peran di luar
+   siswa/guru **(422)**, serta kode sekolah/kelas yang tidak valid **(400)**. Akun
+   Firebase Auth dibuat lalu langsung diakhiri sesinya; profil Firestore dibuat
+   dengan `approvalStatus = 'pending'`.
 4. Halaman pendaftaran menampilkan layar **“Pendaftaran terkirim”** berisi status
    *menunggu persetujuan super admin*.
-5. **Super admin meninjau** pendaftar di `/admin` (banner kuning + filter
+5. **Super admin meninjau** pendaftar di `/admin/users` (banner kuning + filter
    **Menunggu**), lalu memilih **Terima** atau **Tolak**:
-   - **Terima** → `approval_status = 'approved'`, `is_active = 1` → akun dapat login.
-   - **Tolak** → `approval_status = 'rejected'`, `is_active = 0` → login ditolak
+   - **Terima** → `approvalStatus = 'approved'`, `isActive = true` → akun dapat login.
+   - **Tolak** → `approvalStatus = 'rejected'`, `isActive = false` → login ditolak
      (data tetap tersimpan, alasan masuk audit log).
-6. Login akun `pending`/`rejected` ditolak **403** dengan pesan yang sesuai. Setiap
-   pendaftaran & keputusan admin tercatat di audit log (`auth.register`,
-   `admin.approve_user`, `admin.reject_user`).
-7. Database lama dimigrasikan otomatis: kolom `approval_status`, `school_id`, dan
-   `class_id` ditambahkan; akun/siswa lama ditautkan ke sekolah default dan kelas
-   berdasarkan `class_name` agar tetap dapat dipakai.
+6. Login akun `pending`/`rejected`/nonaktif langsung diakhiri sesinya lalu ditolak
+   dengan pesan yang sesuai. Setiap pendaftaran & keputusan admin tercatat di
+   koleksi `auditLogs` (`auth.register`, `admin.approve_user`, `admin.reject_user`).
+7. Data SQLite lama dipindahkan ke Firestore dengan `npm run migrate:firestore`
+   (lihat bagian *Menyiapkan Firebase*), termasuk penautan sekolah/kelas/kelompok.
 
 
 ### Halaman pendaratan setelah login
@@ -235,9 +291,19 @@ Menu samping memiliki tiga halaman manajemen data dengan tab berbagi di bagian a
    formulir penilaian sudah terisi siswa tersebut; **Halaman hasil siswa** membuka
    `/guru/siswa/<id>`.
 
-## API
+## Lapisan API (Firestore)
 
-Semua endpoint (kecuali login & register) memerlukan header `Authorization: Bearer <token>`.
+Frontend tidak lagi memanggil server Express; `api.get/post/put/patch/delete`
+di `src/lib/api.ts` diteruskan ke `src/lib/firebaseApi.ts` yang menjalankan
+operasi yang sama langsung ke **Cloud Firestore** dan **Firebase Authentication**.
+Nama-nama "endpoint" berikut dipertahankan agar halaman tidak perlu diubah dan
+dipetakan ke koleksi Firestore:
+
+Koleksi Firestore: `schools`, `schoolCodes`, `classCodes`,
+`schools/{schoolId}/classes`, `schools/{schoolId}/classes/{classId}/students`,
+`schools/{schoolId}/classes/{classId}/groups`, `users`, `moduleStates`,
+`grades`, `settings`, `auditLogs`. Semua akses dibatasi oleh
+[`firestore.rules`](./firestore.rules).
 
 | Method | Endpoint | Akses |
 |---|---|---|
@@ -276,23 +342,24 @@ Semua endpoint (kecuali login & register) memerlukan header `Authorization: Bear
 ## Struktur
 
 ```
-server/                        backend Express + SQLite
+firestore.rules                Security Rules Firestore (isolasi peran/sekolah/kelas)
+firebase.json                  konfigurasi Firestore + Hosting
+firestore.indexes.json         daftar index Firestore
+.env.example                   contoh variabel lingkungan Firebase
+
+server/                        backend Express + SQLite (legacy / sumber migrasi)
 ├─ index.ts                    bootstrap, serving dist/, error handler
-├─ config.ts                   konfigurasi & env
 ├─ db.ts                       koneksi SQLite + skema + settings + migrasi ringan
 ├─ schools.ts                  sekolah/kelas, kode unik, migrasi keanggotaan
 ├─ groups.ts                   tabel kelompok + sinkronisasi dari data siswa
 ├─ seed.ts                     akun dummy & data awal
-├─ password.ts                 bcrypt hash/verify
-├─ http.ts                     HttpError, asyncHandler, error handler
-├─ progress.ts                 ringkasan progres dari state_json
-├─ audit.ts                    pencatatan audit log
-├─ middleware/auth.ts          requireAuth, requireRole, signToken
 └─ routes/                     auth, me, moduleState, guru, admin, adminSystem
 
 src/                           frontend React
 ├─ App.tsx                     router + proteksi route
-├─ lib/api.ts                  fetch wrapper + token + ApiError
+├─ lib/firebase.ts             inisialisasi Firebase app/auth/firestore
+├─ lib/firebaseApi.ts          adapter Firestore + Firebase Auth untuk semua API
+├─ lib/api.ts                  wrapper `api` + homePath/resolveLandingPath
 ├─ lib/apiTypes.ts             tipe payload API
 ├─ store/useAuthStore.ts       sesi login (persist)
 ├─ store/useModuleStore.ts     state modul + sinkronisasi + Mode Cek Modul
@@ -301,7 +368,7 @@ src/                           frontend React
 ├─ components/guru/            GuruReviewBar (Mode Guru / Cek Modul)
 └─ components/                 steps/Step01..10, layout/, ui/
 
-scripts/                       smoke test (render, store, API)
+scripts/                       smoke test (render, store, API lama) + migrasi Firestore
 reference/                     kode sumber Google Sites asli + analisis
 ```
 
@@ -313,13 +380,15 @@ npm run test:api      # uji end-to-end API (server harus berjalan lebih dulu)
 ```
 
 Status terakhir: `typecheck` bersih · render **20/20 komponen** ·
-store **34/34 assertion** · API **125/125 assertion**.
+store **34/34 assertion**. `npm run test:api` (125 assertion) tetap disediakan
+untuk menguji server Express/SQLite lama yang dipakai sebagai sumber migrasi.
 
 ## Catatan keamanan & batasan
 
-- Ganti `JWT_SECRET` dan password semua akun dummy sebelum dipakai sungguhan.
-- Token disimpan di `localStorage` (rentan XSS); untuk produksi ketat
-  pertimbangkan cookie `HttpOnly` + CSRF token.
+- Firebase Web API key bersifat publik (bukan rahasia); keamanan data sepenuhnya
+  dijaga oleh `firestore.rules` + Firebase Authentication. Jangan pernah
+  menaruh Service Account JSON di repo/frontend.
+- Ganti password akun dummy sebelum dipakai sungguhan.
 - Super Admin tidak dapat menghapus/menonaktifkan akunnya sendiri, dan sistem
   menolak bila tidak tersisa satu super admin aktif.
 - Bukti foto observasi, foto eksperimen, dan file produk diisi berupa **tautan (link)**
@@ -327,8 +396,12 @@ store **34/34 assertion** · API **125/125 assertion**.
   berkas di server.
 - **Mode Cek Modul** milik guru bersifat baca-saja: tidak menulis ke state siswa,
   dan state modul guru dipulihkan saat keluar dari mode tersebut.
-- Belum ada rate limiting pada endpoint login — tambahkan sebelum publik.
-- Isolasi data berlaku di server: siswa hanya melihat direktori sekolah & kelasnya,
-  guru hanya mengakses siswa sekolahnya, dan `className` kiriman klien diabaikan agar
-  scoping kelas tidak dapat dimanipulasi.
+- Login dilindungi rate limiting bawaan Firebase Authentication.
+- Isolasi data dijaga di sisi klien (adapter) dan Firestore Security Rules:
+  siswa hanya melihat direktori sekolah & kelasnya, guru hanya mengakses siswa
+  sekolahnya, dan `className` kiriman klien diabaikan.
+- Karena memakai Web SDK penuh: super admin **tidak dapat mengatur password
+  pengguna lain secara langsung** — field reset password mengirim email reset
+  Firebase; menghapus pengguna menghapus profil & datanya di Firestore sementara
+  akun Firebase Auth-nya perlu dibersihkan manual/lewat Admin SDK.
 

@@ -1,0 +1,195 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+    function hasProfile() {
+      return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+    function userData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+    function isApproved() {
+      return hasProfile() && userData().approvalStatus == 'approved' && userData().isActive == true;
+    }
+    function isSuperadmin() {
+      return isApproved() && userData().role == 'superadmin';
+    }
+    function isGuru() {
+      return isApproved() && userData().role == 'guru';
+    }
+    function isSiswa() {
+      return isApproved() && userData().role == 'siswa';
+    }
+    function mySchool() {
+      return userData().schoolId;
+    }
+    function myClass() {
+      return userData().classId;
+    }
+    function isSelfSiswa(userId) {
+      return isSiswa() && request.auth.uid == userId;
+    }
+
+    // ===== Profil pengguna =====
+    match /users/{userId} {
+      allow get: if signedIn() && (request.auth.uid == userId || isSuperadmin());
+      allow list: if isSuperadmin();
+      allow delete: if isSuperadmin();
+
+      allow create: if isSuperadmin()
+        || (signedIn()
+            && request.auth.uid == userId
+            && request.resource.data.role in ['siswa', 'guru']
+            && request.resource.data.approvalStatus == 'pending'
+            && request.resource.data.isActive == true);
+
+      allow update: if isSuperadmin()
+        || (signedIn()
+            && request.auth.uid == userId
+            && isApproved()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastLoginAt']))
+        || (isSelfSiswa(userId)
+            && request.resource.data.role == resource.data.role
+            && request.resource.data.schoolId == resource.data.schoolId
+            && request.resource.data.classId == resource.data.classId
+            && request.resource.data.approvalStatus == resource.data.approvalStatus
+            && request.resource.data.isActive == resource.data.isActive
+            && request.resource.data.email == resource.data.email
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['groupName', 'groupMembers', 'lastLoginAt']));
+    }
+
+    // ===== Kode pendaftaran (hanya dapat dibaca lewat ID dokumen, tidak bisa list) =====
+    match /schoolCodes/{code} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update, delete: if isSuperadmin();
+    }
+
+    match /classCodes/{code} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if isSuperadmin()
+        || (isGuru()
+            && 'schoolId' in request.resource.data
+            && request.resource.data.schoolId == mySchool());
+      allow update: if isSuperadmin()
+        || (isGuru()
+            && 'schoolId' in resource.data
+            && resource.data.schoolId == mySchool()
+            && 'schoolId' in request.resource.data
+            && request.resource.data.schoolId == mySchool());
+      allow delete: if isSuperadmin()
+        || (isGuru() && 'schoolId' in resource.data && resource.data.schoolId == mySchool());
+    }
+
+    // ===== Sekolah, kelas, direktori siswa, kelompok =====
+    match /schools/{schoolId} {
+      allow get: if isSuperadmin() || (isApproved() && mySchool() == schoolId);
+      allow list: if isSuperadmin();
+      allow create, update, delete: if isSuperadmin();
+    }
+
+    match /schools/{schoolId}/classes/{classId} {
+      allow get, list: if isSuperadmin()
+        || (isGuru() && schoolId == mySchool())
+        || (isSiswa() && schoolId == mySchool() && classId == myClass());
+      allow create, update, delete: if isSuperadmin()
+        || (isGuru() && schoolId == mySchool());
+    }
+
+    match /schools/{schoolId}/classes/{classId}/students/{studentId} {
+      allow get, list: if isSuperadmin()
+        || (isGuru() && schoolId == mySchool())
+        || (isSiswa() && schoolId == mySchool() && classId == myClass());
+      allow create: if isSuperadmin()
+        || (signedIn()
+            && request.auth.uid == studentId
+            && request.resource.data.schoolId == schoolId
+            && request.resource.data.classId == classId
+            && request.resource.data.approvalStatus == 'pending');
+      allow update: if isSuperadmin()
+        || (isGuru() && schoolId == mySchool())
+        || (isSelfSiswa(studentId)
+            && schoolId == mySchool()
+            && classId == myClass()
+            && request.resource.data.schoolId == schoolId
+            && request.resource.data.classId == classId
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['name', 'groupName', 'groupMembers', 'lastLoginAt']));
+      allow delete: if isSuperadmin();
+    }
+
+    match /schools/{schoolId}/classes/{classId}/groups/{groupId} {
+      allow get, list: if isSuperadmin()
+        || (isGuru() && schoolId == mySchool())
+        || (isSiswa() && schoolId == mySchool() && classId == myClass());
+      allow create: if isSuperadmin()
+        || (isGuru() && schoolId == mySchool())
+        || (isSiswa()
+            && schoolId == mySchool()
+            && classId == myClass()
+            && request.resource.data.schoolId == schoolId
+            && request.resource.data.classId == classId);
+      allow update: if isSuperadmin()
+        || (isGuru() && schoolId == mySchool())
+        || (isSiswa()
+            && schoolId == mySchool()
+            && classId == myClass()
+            && request.resource.data.schoolId == schoolId
+            && request.resource.data.classId == classId);
+      allow delete: if isSuperadmin() || (isGuru() && schoolId == mySchool());
+    }
+
+    // ===== Progres modul & nilai =====
+    match /moduleStates/{studentId} {
+      allow get: if isSelfSiswa(studentId)
+        || isSuperadmin()
+        || (isGuru()
+            && resource != null
+            && 'schoolId' in resource.data
+            && resource.data.schoolId == mySchool());
+      allow list: if isSuperadmin();
+      allow create, update: if isSelfSiswa(studentId)
+        && 'schoolId' in request.resource.data
+        && request.resource.data.schoolId == mySchool()
+        && 'classId' in request.resource.data
+        && request.resource.data.classId == myClass();
+      allow delete: if isSuperadmin() || isSelfSiswa(studentId);
+    }
+
+    match /grades/{studentId} {
+      allow get: if isSelfSiswa(studentId)
+        || isSuperadmin()
+        || (isGuru()
+            && resource != null
+            && 'schoolId' in resource.data
+            && resource.data.schoolId == mySchool());
+      allow list: if isSuperadmin();
+      allow create, update: if isSuperadmin()
+        || (isGuru()
+            && 'schoolId' in request.resource.data
+            && request.resource.data.schoolId == mySchool()
+            && (resource == null
+                || ('schoolId' in resource.data && resource.data.schoolId == mySchool())));
+      allow delete: if isSuperadmin();
+    }
+
+    // ===== Pengaturan & audit log =====
+    match /settings/{docId} {
+      allow get, list: if signedIn();
+      allow create, update, delete: if isSuperadmin();
+    }
+
+    match /auditLogs/{logId} {
+      allow create: if signedIn()
+        && 'actor_id' in request.resource.data
+        && request.resource.data.actor_id == request.auth.uid;
+      allow get, list: if isSuperadmin();
+      allow update, delete: if false;
+    }
+  }
+}

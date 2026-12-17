@@ -23,7 +23,7 @@ import {
   useModuleStore,
 } from '../store/useModuleStore';
 import { useAuthStore } from '../store/useAuthStore';
-import { api, getToken } from '../lib/api';
+import { api } from '../lib/api';
 import { TOTAL_STEPS } from '../lib/data/learning-steps';
 import type { ModuleStateResponse, MyGradesResponse } from '../lib/apiTypes';
 
@@ -107,8 +107,7 @@ export function ModulePage() {
 
   // Sinkronisasi progres ke backend (khusus akun siswa).
   useEffect(() => {
-    const token = getToken();
-    if (!token || !isStudent) return;
+    if (!isStudent) return;
 
     let cancelled = false;
     let timer: number | undefined;

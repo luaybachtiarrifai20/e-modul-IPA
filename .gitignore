@@ -15,3 +15,7 @@ server/data
 *.db
 *.db-wal
 *.db-shm
+
+# kredensial Firebase
+serviceAccountKey.json
+serviceAccount*.json
