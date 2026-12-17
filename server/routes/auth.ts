@@ -9,6 +9,7 @@ import { requireAuth, signToken } from '../middleware/auth';
 import { toPublicUser, type UserRow } from '../types';
 import { demoCredentials } from '../seed';
 import { findClassByCode, findSchoolByCode } from '../schools';
+import { ensureGroup, normalizeMembers } from '../groups';
 
 export const authRouter = Router();
 
@@ -180,6 +181,14 @@ authRouter.post(
       target: payload.role,
       detail: `Pendaftaran akun baru sebagai ${payload.role} (menunggu persetujuan super admin)`,
     });
+
+    if (payload.role === 'siswa' && schoolId && classId && groupName) {
+      let members = normalizeMembers(groupMembers);
+      if (!members.toLowerCase().includes(payload.name.toLowerCase())) {
+        members = normalizeMembers([payload.name, members]);
+      }
+      ensureGroup(schoolId, classId, groupName, members);
+    }
 
     const user = db.prepare('SELECT * FROM users WHERE id = ?').get(id) as UserRow;
 

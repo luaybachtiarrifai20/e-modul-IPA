@@ -8,6 +8,7 @@ import { logAudit, listAuditLogs } from '../audit';
 import { hashPassword } from '../password';
 import { summarizeState } from '../progress';
 import { ensureDefaultSchool, findOrCreateClassByName, type ClassRow } from '../schools';
+import { ensureGroup, normalizeMembers } from '../groups';
 import { toPublicUser, type Role, type UserRow } from '../types';
 
 export const adminRouter = Router();
@@ -263,6 +264,17 @@ adminRouter.post(
       detail: `Role: ${payload.role}`,
     });
 
+    if (isStudent && schoolId && classId) {
+      const groupName = payload.groupName.trim();
+      if (groupName) {
+        let members = normalizeMembers(payload.groupMembers);
+        if (!members.toLowerCase().includes(payload.name.toLowerCase())) {
+          members = normalizeMembers([payload.name, members]);
+        }
+        ensureGroup(schoolId, classId, groupName, members);
+      }
+    }
+
     const created = db.prepare('SELECT * FROM users WHERE id = ?').get(id) as UserRow;
     res.status(201).json({ user: toPublicUser(created) });
   }),
@@ -390,6 +402,20 @@ adminRouter.patch(
     });
 
     const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(target.id) as UserRow;
+    if (
+      updated.role === 'siswa' &&
+      updated.school_id &&
+      updated.class_id &&
+      updated.group_name &&
+      updated.group_name.trim()
+    ) {
+      const groupName = updated.group_name.trim();
+      let members = normalizeMembers(updated.group_members);
+      if (!members.toLowerCase().includes(updated.name.toLowerCase())) {
+        members = normalizeMembers([updated.name, members]);
+      }
+      ensureGroup(updated.school_id, updated.class_id, groupName, members);
+    }
     res.json({ user: toPublicUser(updated) });
   }),
 );

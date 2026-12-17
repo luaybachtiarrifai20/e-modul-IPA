@@ -28,6 +28,17 @@ CREATE TABLE IF NOT EXISTS classes (
   UNIQUE (school_id, name)
 );
 
+CREATE TABLE IF NOT EXISTS groups (
+  id         TEXT PRIMARY KEY,
+  school_id  TEXT NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+  class_id   TEXT NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+  name       TEXT NOT NULL,
+  members    TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE (class_id, name)
+);
+
 CREATE TABLE IF NOT EXISTS users (
   id              TEXT PRIMARY KEY,
   email           TEXT NOT NULL UNIQUE,
@@ -81,6 +92,8 @@ CREATE TABLE IF NOT EXISTS audit_logs (
 CREATE INDEX IF NOT EXISTS idx_users_role ON users(role);
 CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_logs(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_classes_school ON classes(school_id);
+CREATE INDEX IF NOT EXISTS idx_groups_school ON groups(school_id);
+CREATE INDEX IF NOT EXISTS idx_groups_class ON groups(class_id);
 `;
 
 export function initSchema(): void {

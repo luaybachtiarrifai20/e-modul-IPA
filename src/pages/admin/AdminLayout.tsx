@@ -5,13 +5,17 @@ import {
   LogOut,
   Settings,
   ShieldCheck,
+  School,
   Users,
+  UsersRound,
 } from 'lucide-react';
 import { useAuthStore, ROLE_LABEL } from '../../store/useAuthStore';
 import { cn } from '../../lib/cn';
 
 const NAV_ITEMS = [
-  { to: '/admin', label: 'Manajemen Pengguna', icon: Users, end: true },
+  { to: '/admin/users', label: 'Manajemen Pengguna', icon: Users, end: false },
+  { to: '/admin/classes', label: 'Manajemen Kelas', icon: School, end: false },
+  { to: '/admin/groups', label: 'Manajemen Kelompok', icon: UsersRound, end: false },
   { to: '/admin/overview', label: 'Ringkasan Sistem', icon: LayoutDashboard, end: false },
   { to: '/admin/settings', label: 'Pengaturan Sekolah', icon: Settings, end: false },
   { to: '/admin/logs', label: 'Audit Log', icon: Activity, end: false },

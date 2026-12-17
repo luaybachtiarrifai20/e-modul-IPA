@@ -86,9 +86,11 @@ Buka `http://localhost:5173` (dev) atau `http://localhost:4000` (produksi).
 | `/modul?cek=<id>` | guru, superadmin | Langsung membuka **Cek Modul** milik siswa tertentu |
 | `/guru` | guru, superadmin | **Dasbor fasilitator**: kelola kelas + kode kelas, banner panel guru, pemantauan progres aktivitas kelompok, panel ESD/KPS, **Bimbingan & Arahan** (+pemilih siswa), **Penilaian 4 rubrik** (+pemilih siswa) |
 | `/guru/siswa/:id` | guru, superadmin | **Halaman hasil siswa**: rapor lengkap (progres, 4 rubrik, umpan balik, arahan, LKPD, eksperimen, produk, kuis) |
-| `/admin` | superadmin | **Konsol Super Admin — Manajemen Pengguna** (halaman pendaratan): lihat, cari, filter per peran, **pilih baris untuk edit**, tambah pengguna, aktif/nonaktif, ganti password, hapus, plus tautan hasil & cek modul siswa |
+| `/admin` | superadmin | Konsol Super Admin → dialihkan ke **Manajemen Pengguna** (`/admin/users`) |
+| `/admin/users` | superadmin | **Manajemen Pengguna**: lihat, cari, filter per peran, **pilih baris untuk edit**, tambah pengguna, aktif/nonaktif, ganti password, hapus, plus tautan hasil & cek modul siswa |
+| `/admin/classes` | superadmin | **Manajemen Kelas**: CRUD kelas (nama, kode kelas, sekolah, guru pengampu, jumlah siswa/kelompok) |
+| `/admin/groups` | superadmin | **Manajemen Kelompok**: CRUD kelompok per kelas (nama, kelas/sekolah, anggota) |
 | `/admin/overview` | superadmin | Ringkasan statistik + aktivitas terbaru |
-| `/admin/users` | superadmin | Alias lama → dialihkan ke `/admin` |
 | `/admin/settings` | superadmin | Daftar sekolah + kode sekolah, identitas lembaga & preferensi sistem |
 | `/admin/logs` | superadmin | Audit log seluruh aktivitas |
 
@@ -124,7 +126,7 @@ Buka `http://localhost:5173` (dev) atau `http://localhost:4000` (produksi).
 |---|---|---|
 | Siswa | `/modul` | langsung mengerjakan modul |
 | **Guru** | `/guru` | dasbor fasilitator: monitoring, bimbingan & penilaian rubrik |
-| **Super Admin** | `/admin` (Manajemen Pengguna) | langsung melihat, memilih, menambah, dan mengedit pengguna |
+| **Super Admin** | `/admin` → `/admin/users` (Manajemen Pengguna) | langsung melihat, memilih, menambah, dan mengedit pengguna; tersedia tab Manajemen Kelas & Manajemen Kelompok |
 
 Header guru menampilkan pengalih **Mode Siswa / Mode Guru**. Super admin **tidak**
 memakai pengalih itu — header hanya menampilkan tautan **Konsol Admin**, sehingga
@@ -132,6 +134,12 @@ perilakunya tidak tertukar dengan guru. Super admin tetap dapat membuka halaman 
 atau modul lewat tautan eksplisit (ikon hasil/cek modul pada tabel pengguna).
 
 ### Konsol Super Admin (`/admin`)
+
+Menu samping memiliki tiga halaman manajemen data dengan tab berbagi di bagian atas:
+**Manajemen Pengguna** (`/admin/users`), **Manajemen Kelas** (`/admin/classes`), dan
+**Manajemen Kelompok** (`/admin/groups`).
+
+#### Manajemen Pengguna (`/admin/users`)
 
 1. **Tab per peran** berisi jumlah: Semua / Siswa / Guru IPA / Super Admin.
 2. **Filter status pendaftaran**: Semua / **Menunggu** / Disetujui / Ditolak, plus
@@ -150,6 +158,31 @@ atau modul lewat tautan eksplisit (ikon hasil/cek modul pada tabel pengguna).
    **Menunggu** (kuning) atau **Ditolak** (merah) tampil di kolom Status.
 7. **Aktif/nonaktif** dan **hapus** per baris; akun sendiri & super admin terakhir
    dilindungi server.
+
+#### Manajemen Kelas (`/admin/classes`)
+
+1. Tabel kelas berisi **Nama Kelas**, **Kode Kelas** (dapat disalin), **Sekolah**,
+   **Guru Pengampu**, jumlah **Siswa**, dan jumlah **Kelompok**.
+2. **Tambah Kelas** → pilih sekolah, nama kelas, kode kelas (otomatis bila kosong),
+   dan guru pengampu (opsional, difilter sesuai sekolah).
+3. **Edit** dapat mengubah nama, kode, sekolah, dan guru pengampu; mengganti nama kelas
+   otomatis memperbarui `class_name` siswa di kelas tersebut.
+4. **Hapus** hanya diizinkan untuk kelas tanpa siswa; menghapus kelas juga menghapus
+   kelompok di dalamnya (kelompok kosong).
+
+#### Manajemen Kelompok (`/admin/groups`)
+
+1. Tabel kelompok berisi **Nama Kelompok**, **Kelas**, **Sekolah**, daftar **Anggota**,
+   dan jumlah **Siswa** yang terdaftar pada kelompok tersebut.
+2. **Tambah Kelompok** → pilih kelas (dikelompokkan per sekolah), nama kelompok, dan
+   anggota (dipisah koma; nama tanpa akun diperbolehkan).
+3. **Edit** dapat mengubah nama, kelas, dan anggota; mengganti nama/anggota otomatis
+   menyinkronkan data siswa yang tergabung. Memindahkan kelompok ke kelas lain hanya
+   dapat dilakukan bila kelompok belum memiliki siswa.
+4. **Hapus** kelompok akan melepas siswa terkait dari kelompok (`group_name` dan
+   `group_members` dikosongkan) lalu menghapus kelompoknya.
+5. Kelompok tersimpan pada tabel `groups` sehingga langsung terlihat oleh siswa di
+   kelas & sekolah yang sama melalui `/api/directory`.
 
 ### Tahap 1 Modul — Identitas & Kelompok (`/modul`, siswa)
 
@@ -234,7 +267,10 @@ Semua endpoint (kecuali login & register) memerlukan header `Authorization: Bear
 | PATCH / DELETE | `/api/admin/schools/:id` | superadmin (ubah/hapus sekolah) |
 | GET / PUT | `/api/admin/settings` | superadmin |
 | GET | `/api/admin/audit-logs` | superadmin |
-| GET | `/api/admin/classes` | superadmin |
+| GET / POST | `/api/admin/classes` | superadmin (daftar & tambah kelas) |
+| PATCH / DELETE | `/api/admin/classes/:id` | superadmin (ubah/hapus kelas) |
+| GET / POST | `/api/admin/groups` | superadmin (daftar & tambah kelompok) |
+| PATCH / DELETE | `/api/admin/groups/:id` | superadmin (ubah/hapus kelompok) |
 | GET | `/api/health` | publik |
 
 ## Struktur
@@ -245,6 +281,7 @@ server/                        backend Express + SQLite
 ├─ config.ts                   konfigurasi & env
 ├─ db.ts                       koneksi SQLite + skema + settings + migrasi ringan
 ├─ schools.ts                  sekolah/kelas, kode unik, migrasi keanggotaan
+├─ groups.ts                   tabel kelompok + sinkronisasi dari data siswa
 ├─ seed.ts                     akun dummy & data awal
 ├─ password.ts                 bcrypt hash/verify
 ├─ http.ts                     HttpError, asyncHandler, error handler
@@ -260,7 +297,7 @@ src/                           frontend React
 ├─ store/useAuthStore.ts       sesi login (persist)
 ├─ store/useModuleStore.ts     state modul + sinkronisasi + Mode Cek Modul
 ├─ pages/                      LoginPage, ModulePage, GuruPage
-├─ pages/admin/                AdminLayout + 4 halaman
+├─ pages/admin/                AdminLayout + halaman manajemen pengguna/kelas/kelompok, ringkasan, pengaturan, log
 ├─ components/guru/            GuruReviewBar (Mode Guru / Cek Modul)
 └─ components/                 steps/Step01..10, layout/, ui/
 
@@ -275,8 +312,8 @@ npm test              # typecheck (client+server) + render + store
 npm run test:api      # uji end-to-end API (server harus berjalan lebih dulu)
 ```
 
-Status terakhir: `typecheck` bersih · render **18/18 komponen** ·
-store **34/34 assertion** · API **110/110 assertion**.
+Status terakhir: `typecheck` bersih · render **20/20 komponen** ·
+store **34/34 assertion** · API **125/125 assertion**.
 
 ## Catatan keamanan & batasan
 
@@ -285,8 +322,9 @@ store **34/34 assertion** · API **110/110 assertion**.
   pertimbangkan cookie `HttpOnly` + CSRF token.
 - Super Admin tidak dapat menghapus/menonaktifkan akunnya sendiri, dan sistem
   menolak bila tidak tersisa satu super admin aktif.
-- Unggah file (foto observasi, produk) hanya mencatat **nama file**; belum ada
-  penyimpanan berkas di server.
+- Bukti foto observasi, foto eksperimen, dan file produk diisi berupa **tautan (link)**
+  dari penyimpanan eksternal (Google Drive, OneDrive, dll); belum ada unggah/pengelolaan
+  berkas di server.
 - **Mode Cek Modul** milik guru bersifat baca-saja: tidak menulis ke state siswa,
   dan state modul guru dipulihkan saat keluar dari mode tersebut.
 - Belum ada rate limiting pada endpoint login — tambahkan sebelum publik.

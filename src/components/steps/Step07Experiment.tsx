@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FlaskConical, Image as ImageIcon, Plus, Trash2, Upload } from 'lucide-react';
+import { FlaskConical, Image as ImageIcon, Plus, Trash2 } from 'lucide-react';
 import { useModuleStore } from '../../store/useModuleStore';
 import { useModuleReadOnly } from '../layout/ModuleReadOnlyContext';
 import {
@@ -166,43 +166,28 @@ export function Step07Experiment() {
         <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2">
           <h4 className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
             <ImageIcon className="w-4 h-4 text-slate-500" aria-hidden="true" />
-            <span>Dokumentasi Foto Eksperimen</span>
+            <span>Tautan Dokumentasi Foto Eksperimen</span>
           </h4>
-          {readOnly ? (
-            <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3.5 py-2.5">
-              <span className="text-xs text-slate-700 truncate">
-                {expPhotoName || 'Siswa belum melampirkan dokumentasi eksperimen.'}
-              </span>
-            </div>
-          ) : (
-            <>
-              <FieldLabel htmlFor="exp-photo" className="sr-only">
-                Unggah dokumentasi foto eksperimen
-              </FieldLabel>
-              <label
-                htmlFor="exp-photo"
-                className="flex items-center justify-between gap-2 bg-white border border-dashed border-slate-300 rounded-xl px-3.5 py-2.5 cursor-pointer hover:border-teal-500"
-              >
-                <span className="text-xs text-slate-700 truncate">{expPhotoName}</span>
-                <span className="inline-flex items-center gap-1 text-xs font-semibold text-teal-700 bg-teal-50 px-2.5 py-1 rounded-lg shrink-0">
-                  <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Unggah</span>
-                </span>
-                <input
-                  id="exp-photo"
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) {
-                      setExpPhotoName(file.name);
-                      showToast('Dokumentasi eksperimen diperbarui.');
-                    }
-                  }}
-                />
-              </label>
-            </>
+          <FieldLabel htmlFor="exp-photo" className="sr-only">
+            Tautan dokumentasi foto eksperimen
+          </FieldLabel>
+          <TextInput
+            id="exp-photo"
+            type="url"
+            value={expPhotoName}
+            readOnly={readOnly}
+            onChange={(e) => setExpPhotoName(e.target.value)}
+            placeholder={
+              readOnly
+                ? 'Siswa belum melampirkan tautan dokumentasi eksperimen.'
+                : 'https://drive.google.com/...'
+            }
+          />
+          {readOnly ? null : (
+            <p className="text-[11px] text-slate-500">
+              Tempelkan tautan (link) dokumentasi foto eksperimen dari Google Drive, OneDrive, atau
+              penyimpanan lain.
+            </p>
           )}
         </div>
 

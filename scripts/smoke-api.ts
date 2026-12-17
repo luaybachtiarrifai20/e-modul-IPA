@@ -594,6 +594,170 @@ async function main(): Promise<void> {
   );
 
 
+  // ===== Manajemen Kelas & Kelompok (super admin) =====
+  const adminSchools = await api('/api/admin/schools', { token: adminToken });
+  const mainSchool =
+    adminSchools.body.schools.find((item: { code: string }) => item.code === 'SMP1-HIJAU') ??
+    adminSchools.body.schools[0];
+
+  const adminClasses = await api('/api/admin/classes', { token: adminToken });
+  assert(
+    'GET /admin/classes memuat kelas',
+    adminClasses.status === 200 &&
+      Array.isArray(adminClasses.body.classes) &&
+      adminClasses.body.classes.length >= 1,
+    `status=${adminClasses.status}`,
+  );
+  const viiAClass = adminClasses.body.classes.find(
+    (item: { name: string }) => item.name === 'VII-A',
+  );
+  assert(
+    'kelas VII-A memiliki kode & sekolah',
+    Boolean(viiAClass?.code) && viiAClass?.schoolId === mainSchool.id,
+    JSON.stringify(viiAClass),
+  );
+
+  const customClassCode = `UJI-${Date.now() % 100000}`;
+  const newAdminClassName = `Kelas Admin ${Date.now() % 10000}`;
+  const createdAdminClass = await api('/api/admin/classes', {
+    method: 'POST',
+    token: adminToken,
+    body: {
+      schoolId: mainSchool.id,
+      name: newAdminClassName,
+      code: customClassCode,
+      teacherId: '',
+    },
+  });
+  assert(
+    'POST /admin/classes membuat kelas + kode',
+    createdAdminClass.status === 201 && createdAdminClass.body?.class?.code === customClassCode,
+    `status=${createdAdminClass.status}`,
+  );
+  const adminClassId: string = createdAdminClass.body?.class?.id ?? '';
+
+  const renamedAdminClass = await api(`/api/admin/classes/${adminClassId}`, {
+    method: 'PATCH',
+    token: adminToken,
+    body: { name: `${newAdminClassName} Ubah` },
+  });
+  assert(
+    'PATCH /admin/classes memperbarui kelas',
+    renamedAdminClass.status === 200 &&
+      renamedAdminClass.body?.class?.name === `${newAdminClassName} Ubah`,
+    `status=${renamedAdminClass.status}`,
+  );
+
+  const duplicateAdminClass = await api('/api/admin/classes', {
+    method: 'POST',
+    token: adminToken,
+    body: { schoolId: mainSchool.id, name: 'VII-A' },
+  });
+  assert(
+    'nama kelas duplikat di sekolah ditolak (409)',
+    duplicateAdminClass.status === 409,
+    `status=${duplicateAdminClass.status}`,
+  );
+
+  const deleteFilledClass = await api(`/api/admin/classes/${viiAClass.id}`, {
+    method: 'DELETE',
+    token: adminToken,
+  });
+  assert(
+    'kelas berisi siswa tidak dapat dihapus (400)',
+    deleteFilledClass.status === 400,
+    `status=${deleteFilledClass.status}`,
+  );
+
+  const deleteAdminClass = await api(`/api/admin/classes/${adminClassId}`, {
+    method: 'DELETE',
+    token: adminToken,
+  });
+  assert('DELETE /admin/classes menghapus kelas kosong', deleteAdminClass.status === 200);
+
+  const adminGroups = await api('/api/admin/groups', { token: adminToken });
+  assert(
+    'GET /admin/groups memuat kelompok',
+    adminGroups.status === 200 && Array.isArray(adminGroups.body.groups),
+    `status=${adminGroups.status}`,
+  );
+  assert(
+    'kelompok hasil migrasi tersedia di admin',
+    adminGroups.body.groups.some(
+      (item: { name: string }) => item.name === 'Kelompok 4 - Hijau Lestari',
+    ),
+  );
+
+  const adminGroupName = `Kelompok Admin ${Date.now() % 10000}`;
+  const createdAdminGroup = await api('/api/admin/groups', {
+    method: 'POST',
+    token: adminToken,
+    body: {
+      classId: viiAClass.id,
+      name: adminGroupName,
+      members: 'Siswa A, Siswa B',
+    },
+  });
+  assert(
+    'POST /admin/groups membuat kelompok',
+    createdAdminGroup.status === 201 &&
+      createdAdminGroup.body?.group?.members?.length === 2,
+    `status=${createdAdminGroup.status}`,
+  );
+  const adminGroupId: string = createdAdminGroup.body?.group?.id ?? '';
+
+  const directoryAfterAdminGroup = await api('/api/directory', { token: siswaToken });
+  assert(
+    'kelompok buatan admin terlihat oleh siswa kelasnya',
+    directoryAfterAdminGroup.body.groups.some(
+      (item: { name: string }) => item.name === adminGroupName,
+    ),
+    JSON.stringify(
+      directoryAfterAdminGroup.body.groups.map((item: { name: string }) => item.name),
+    ),
+  );
+
+  const updatedAdminGroup = await api(`/api/admin/groups/${adminGroupId}`, {
+    method: 'PATCH',
+    token: adminToken,
+    body: {
+      name: `${adminGroupName} Ubah`,
+      members: 'Siswa A, Siswa B, Siswa C',
+    },
+  });
+  assert(
+    'PATCH /admin/groups memperbarui kelompok',
+    updatedAdminGroup.status === 200 &&
+      updatedAdminGroup.body?.group?.name === `${adminGroupName} Ubah` &&
+      updatedAdminGroup.body?.group?.members?.length === 3,
+    `status=${updatedAdminGroup.status}`,
+  );
+
+  const badAdminGroup = await api('/api/admin/groups', {
+    method: 'POST',
+    token: adminToken,
+    body: { classId: 'kelas-tidak-ada', name: 'Kelompok Ilegal' },
+  });
+  assert(
+    'kelompok dengan kelas tidak valid ditolak (422)',
+    badAdminGroup.status === 422,
+    `status=${badAdminGroup.status}`,
+  );
+
+  const deleteAdminGroup = await api(`/api/admin/groups/${adminGroupId}`, {
+    method: 'DELETE',
+    token: adminToken,
+  });
+  assert('DELETE /admin/groups menghapus kelompok', deleteAdminGroup.status === 200);
+
+  const directoryAfterDeleteGroup = await api('/api/directory', { token: siswaToken });
+  assert(
+    'kelompok terhapus hilang dari direktori',
+    !directoryAfterDeleteGroup.body.groups.some(
+      (item: { name: string }) => item.name === `${adminGroupName} Ubah`,
+    ),
+  );
+
   // ===== Guru =====
   const students = await api('/api/guru/students', { token: guruToken });
   assert('GET /guru/students', students.status === 200 && Array.isArray(students.body.students));

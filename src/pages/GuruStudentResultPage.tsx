@@ -389,8 +389,8 @@ export function GuruStudentResultPage() {
                       </div>
                     )}
                     <p className="text-[11px] text-slate-500 mt-1.5">
-                      Foto observasi: {obsPhoto || 'belum diunggah'} &middot; Foto eksperimen:{' '}
-                      {expPhoto || 'belum diunggah'}
+                      Tautan foto observasi: {obsPhoto || 'belum dilampirkan'} &middot; Tautan foto
+                      eksperimen: {expPhoto || 'belum dilampirkan'}
                     </p>
                   </div>
 
@@ -471,7 +471,7 @@ export function GuruStudentResultPage() {
                     </p>
                   ) : null}
                   <p className="text-[11px] text-indigo-700 mt-1">
-                    Berkas: {product.fileName || 'belum diunggah'} &middot; Status:{' '}
+                    Tautan produk: {product.fileName || 'belum dilampirkan'} &middot; Status:{' '}
                     {product.submitted ? 'sudah dikumpulkan' : 'belum dikumpulkan'}
                   </p>
                 </div>

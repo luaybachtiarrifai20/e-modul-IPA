@@ -859,7 +859,7 @@ export function GuruPage() {
                         &ldquo;{preview.hypothesis || 'belum diisi'}&rdquo;
                       </p>
                       <p className="text-slate-600">
-                        <span className="font-semibold text-slate-700">Produk Diunggah:</span>{' '}
+                        <span className="font-semibold text-slate-700">Tautan Produk:</span>{' '}
                         {preview.productTitle || 'belum ada produk'}
                         {preview.productFile ? ` (${preview.productFile})` : ''}
                       </p>

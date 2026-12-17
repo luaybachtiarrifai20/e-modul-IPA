@@ -27,6 +27,7 @@ import type {
   SchoolsResponse,
 } from '../../lib/apiTypes';
 import { useAuthStore, ROLE_LABEL } from '../../store/useAuthStore';
+import { AdminManagementNav } from './AdminManagementNav';
 import { cn } from '../../lib/cn';
 
 interface UserFormState {
@@ -293,6 +294,8 @@ export function AdminUsersPage() {
           <span>{notice}</span>
         </div>
       ) : null}
+
+      <AdminManagementNav />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>

@@ -28,6 +28,8 @@ import { GuruReviewBar } from '../src/components/guru/GuruReviewBar';
 import { GuruEsdKpsAside } from '../src/components/guru/GuruEsdKpsAside';
 import { AdminOverviewPage } from '../src/pages/admin/AdminOverviewPage';
 import { AdminUsersPage } from '../src/pages/admin/AdminUsersPage';
+import { AdminClassesPage } from '../src/pages/admin/AdminClassesPage';
+import { AdminGroupsPage } from '../src/pages/admin/AdminGroupsPage';
 import { AdminSettingsPage } from '../src/pages/admin/AdminSettingsPage';
 import { AdminLogsPage } from '../src/pages/admin/AdminLogsPage';
 
@@ -115,7 +117,9 @@ check(
   withRouter(<GuruReviewBar role="guru" onModeChange={() => {}} />, '/modul?cek=siswa-1'),
 );
 check('AdminOverviewPage', withRouter(<AdminOverviewPage />, '/admin'));
-check('AdminUsersPage', <AdminUsersPage />);
+check('AdminUsersPage', withRouter(<AdminUsersPage />, '/admin/users'));
+check('AdminClassesPage', withRouter(<AdminClassesPage />, '/admin/classes'));
+check('AdminGroupsPage', withRouter(<AdminGroupsPage />, '/admin/groups'));
 check('AdminSettingsPage', <AdminSettingsPage />);
 check('AdminLogsPage', <AdminLogsPage />);
 

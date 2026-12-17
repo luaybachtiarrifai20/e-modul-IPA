@@ -118,6 +118,7 @@ export interface StudentProduct {
   type: string;
   title: string;
   description: string;
+  /** Tautan (link) file produk; nama field dipertahankan agar kompatibel dengan data lama. */
   fileName: string;
   submitted: boolean;
   likes: number;

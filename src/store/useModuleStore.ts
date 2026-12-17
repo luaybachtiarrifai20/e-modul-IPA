@@ -120,7 +120,7 @@ const DEFAULT_PRODUCT: StudentProduct = {
   title: 'Kompos Cair "HijauKantin" & Infografis Pemilahan Sampah 3 Warna',
   description:
     'Karya berupa infografis edukatif tentang dampak sampah serta prototipe pupuk organik cair dari fermentasi kulit buah dan sisa sayuran kantin sekolah.',
-  fileName: 'Karya_Kelompok4_Infografis_ESD.pdf',
+  fileName: 'https://drive.google.com/file/d/1contoh-karya-produk/view',
   submitted: true,
   likes: 17,
   comments: [
@@ -266,13 +266,13 @@ export const useModuleStore = create<ModuleState>()(
 
       joinedGroup: true,
       observationRows: DEFAULT_OBSERVATIONS,
-      obsPhotoName: 'foto_observasi_kantin_sekolah.jpg',
+      obsPhotoName: 'https://drive.google.com/file/d/1contoh-foto-observasi/view',
 
       problemStatement: DEFAULT_PROBLEM_STATEMENT,
       hypothesis: DEFAULT_HYPOTHESIS,
 
       experimentLogs: DEFAULT_EXPERIMENT_LOGS,
-      expPhotoName: 'dokumentasi_eksperimen_hari14.jpg',
+      expPhotoName: 'https://drive.google.com/file/d/1contoh-foto-eksperimen/view',
       analysis3RConclusion: DEFAULT_ANALYSIS,
 
       solutions3R: DEFAULT_SOLUTIONS,
@@ -336,11 +336,11 @@ export const useModuleStore = create<ModuleState>()(
           dragCheckResult: null,
           joinedGroup: true,
           observationRows: DEFAULT_OBSERVATIONS,
-          obsPhotoName: 'foto_observasi_kantin_sekolah.jpg',
+          obsPhotoName: 'https://drive.google.com/file/d/1contoh-foto-observasi/view',
           problemStatement: DEFAULT_PROBLEM_STATEMENT,
           hypothesis: DEFAULT_HYPOTHESIS,
           experimentLogs: DEFAULT_EXPERIMENT_LOGS,
-          expPhotoName: 'dokumentasi_eksperimen_hari14.jpg',
+          expPhotoName: 'https://drive.google.com/file/d/1contoh-foto-eksperimen/view',
           analysis3RConclusion: DEFAULT_ANALYSIS,
           solutions3R: DEFAULT_SOLUTIONS,
           studentProduct: DEFAULT_PRODUCT,

@@ -10,6 +10,8 @@ import { GuruStudentResultPage } from './pages/GuruStudentResultPage';
 import { AdminLayout } from './pages/admin/AdminLayout';
 import { AdminOverviewPage } from './pages/admin/AdminOverviewPage';
 import { AdminUsersPage } from './pages/admin/AdminUsersPage';
+import { AdminClassesPage } from './pages/admin/AdminClassesPage';
+import { AdminGroupsPage } from './pages/admin/AdminGroupsPage';
 import { AdminSettingsPage } from './pages/admin/AdminSettingsPage';
 import { AdminLogsPage } from './pages/admin/AdminLogsPage';
 import { useAuthStore } from './store/useAuthStore';
@@ -81,8 +83,10 @@ export default function App() {
             </ProtectedRoute>
           }
         >
-          <Route index element={<AdminUsersPage />} />
-          <Route path="users" element={<Navigate to="/admin" replace />} />
+          <Route index element={<Navigate to="/admin/users" replace />} />
+          <Route path="users" element={<AdminUsersPage />} />
+          <Route path="classes" element={<AdminClassesPage />} />
+          <Route path="groups" element={<AdminGroupsPage />} />
           <Route path="overview" element={<AdminOverviewPage />} />
           <Route path="settings" element={<AdminSettingsPage />} />
           <Route path="logs" element={<AdminLogsPage />} />

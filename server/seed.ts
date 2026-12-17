@@ -7,6 +7,7 @@ import {
   findOrCreateClassByName,
   syncSchoolMembership,
 } from './schools';
+import { syncGroupsFromUsers } from './groups';
 import type { Role } from './types';
 
 interface SeedUser {
@@ -50,7 +51,7 @@ const NADIA_CONTENT: Record<string, unknown> = {
       source: 'Perlengkapan kelas rusak',
     },
   ],
-  obsPhotoName: 'foto_observasi_kantin_sekolah.jpg',
+  obsPhotoName: 'https://drive.google.com/file/d/1contoh-foto-observasi/view',
   problemStatement:
     'Bagaimana pengaruh pemilahan sampah organik, anorganik, dan B3 terhadap kecepatan penguraian sampah di lingkungan sekolah?',
   hypothesis:
@@ -71,7 +72,7 @@ const NADIA_CONTENT: Record<string, unknown> = {
       notes: 'Muncul belatung, tekstur menjadi lembek.',
     },
   ],
-  expPhotoName: 'foto_eksperimen_penguraian.jpg',
+  expPhotoName: 'https://drive.google.com/file/d/1contoh-foto-eksperimen/view',
   analysis3RConclusion:
     'Sampah organik dapat diolah menjadi kompos cair sehingga mengurangi volume sampah hingga 60%, sedangkan anorganik layak didaur ulang menjadi produk kreatif.',
   studentProduct: {
@@ -79,7 +80,7 @@ const NADIA_CONTENT: Record<string, unknown> = {
     title: 'Kompos Cair "HijauKantin" & Infografis Pemilahan Sampah 3 Warna',
     description:
       'Mengolah sisa sayuran kantin menjadi pupuk cair dan menyusun infografis pemilahan sampah untuk dipasang di area kantin sekolah.',
-    fileName: 'Karya_Kelompok4_Infografis_ESD.pdf',
+    fileName: 'https://drive.google.com/file/d/1contoh-karya-produk/view',
     submitted: true,
     likes: 12,
     comments: [],
@@ -92,14 +93,14 @@ const NADIA_CONTENT: Record<string, unknown> = {
 
 const RAFI_CONTENT: Record<string, unknown> = {
   observationRows: NADIA_CONTENT.observationRows,
-  obsPhotoName: 'foto_observasi_tempat_sampah.jpg',
+  obsPhotoName: 'https://drive.google.com/file/d/1contoh-foto-observasi-2/view',
   hypothesis:
     'Sampah plastik tidak terurai dalam waktu singkat, sehingga harus didaur ulang menjadi produk bernilai guna.',
   studentProduct: {
     type: 'Infografis Digital',
     title: 'Poster Digital "Sekolah Bebas Sampah Plastik"',
     description: 'Poster edukasi pemilahan sampah untuk media sosial OSIS.',
-    fileName: 'RafiAhmad_Poster_Digital.pdf',
+    fileName: 'https://drive.google.com/file/d/1contoh-poster-produk/view',
     submitted: true,
     likes: 8,
     comments: [],
@@ -270,8 +271,9 @@ export function seedDatabase(): void {
   });
 
   seed();
-  // Lengkapi data lama yang belum terhubung ke sekolah/kelas.
+  // Lengkapi data lama yang belum terhubung ke sekolah/kelas & kelompok.
   syncSchoolMembership();
+  syncGroupsFromUsers();
   return;
 }
 

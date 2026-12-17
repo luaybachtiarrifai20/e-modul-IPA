@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Image as ImageIcon, Info, Plus, Trash2, Upload, Users } from 'lucide-react';
+import { Image as ImageIcon, Info, Plus, Trash2, Users } from 'lucide-react';
 import { useModuleStore } from '../../store/useModuleStore';
 import { useModuleReadOnly } from '../layout/ModuleReadOnlyContext';
 import {
@@ -248,49 +248,31 @@ export function Step05Observation() {
             <h4 className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
               <ImageIcon className="w-4 h-4 text-slate-500" aria-hidden="true" />
               <span>
-                {readOnly ? 'Foto Bukti Observasi' : 'Unggah Foto Bukti Observasi (Jika Ada)'}
+                {readOnly
+                  ? 'Tautan Foto Bukti Observasi'
+                  : 'Tautan Foto Bukti Observasi (Jika Ada)'}
               </span>
             </h4>
-            {readOnly ? (
-              <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3.5 py-2.5">
-                <span className="text-xs text-slate-700 truncate">
-                  {obsPhotoName || 'Siswa belum melampirkan foto observasi.'}
-                </span>
-              </div>
-            ) : (
-              <>
-                <FieldLabel htmlFor="obs-photo" className="sr-only">
-                  Unggah foto bukti observasi
-                </FieldLabel>
-                <label
-                  htmlFor="obs-photo"
-                  className="flex items-center justify-between gap-2 bg-white border border-dashed border-slate-300 rounded-xl px-3.5 py-2.5 cursor-pointer hover:border-emerald-500"
-                >
-                  <span className="text-xs text-slate-700 truncate">
-                    {obsPhotoName || 'Pilih file foto observasi (.jpg/.png)...'}
-                  </span>
-                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg shrink-0">
-                    <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Unggah</span>
-                  </span>
-                  <input
-                    id="obs-photo"
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (file) {
-                        setObsPhotoName(file.name);
-                        showToast('Foto dokumentasi observasi berhasil dilampirkan.');
-                      }
-                    }}
-                  />
-                </label>
-                <p className="text-[11px] text-slate-500">
-                  Nama file hanya dicatat sebagai bukti digital; berkas tidak diunggah ke server.
-                </p>
-              </>
+            <FieldLabel htmlFor="obs-photo" className="sr-only">
+              Tautan foto bukti observasi
+            </FieldLabel>
+            <TextInput
+              id="obs-photo"
+              type="url"
+              value={obsPhotoName}
+              readOnly={readOnly}
+              onChange={(e) => setObsPhotoName(e.target.value)}
+              placeholder={
+                readOnly
+                  ? 'Siswa belum melampirkan tautan foto observasi.'
+                  : 'https://drive.google.com/...'
+              }
+            />
+            {readOnly ? null : (
+              <p className="text-[11px] text-slate-500">
+                Tempelkan tautan (link) foto bukti observasi dari Google Drive, OneDrive, atau
+                penyimpanan lain.
+              </p>
             )}
           </div>
 

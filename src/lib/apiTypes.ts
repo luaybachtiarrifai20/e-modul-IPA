@@ -170,6 +170,53 @@ export interface AdminUsersResponse {
   };
 }
 
+/** Kelas pada konsol admin (`GET /api/admin/classes`). */
+export interface AdminClass {
+  id: string;
+  name: string;
+  code: string;
+  schoolId: string;
+  schoolName: string;
+  teacherId: string | null;
+  teacherName: string | null;
+  studentCount: number;
+  groupCount: number;
+  createdAt: string;
+}
+
+export interface AdminClassesResponse {
+  classes: AdminClass[];
+}
+
+export interface AdminClassMutationResponse {
+  class: AdminClass;
+  message?: string;
+}
+
+/** Kelompok pada konsol admin (`GET /api/admin/groups`). */
+export interface AdminGroup {
+  id: string;
+  name: string;
+  members: string[];
+  memberCount: number;
+  studentCount: number;
+  classId: string;
+  className: string;
+  schoolId: string;
+  schoolName: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminGroupsResponse {
+  groups: AdminGroup[];
+}
+
+export interface AdminGroupMutationResponse {
+  group: AdminGroup;
+  message?: string;
+}
+
 /** Nilai rubrik + arahan milik siswa yang sedang login (`GET /api/me/grades`). */
 export interface MyGradesResponse {
   grades: Grades;

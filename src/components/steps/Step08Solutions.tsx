@@ -1,4 +1,4 @@
-import { FileText, Sparkles, Upload } from 'lucide-react';
+import { FileText, Sparkles } from 'lucide-react';
 import { useModuleStore } from '../../store/useModuleStore';
 import { useModuleReadOnly } from '../layout/ModuleReadOnlyContext';
 import { FieldLabel, SectionCard, Select, StepHeader, TextInput } from '../ui/primitives';
@@ -118,7 +118,7 @@ export function Step08Solutions() {
               <span>
                 {readOnly
                   ? 'Pengembangan & Produk Kelompok'
-                  : 'Pengembangan & Unggah Produk Kelompok'}
+                  : 'Pengembangan & Tautan Produk Kelompok'}
               </span>
             </h3>
             <span className="text-[11px] font-semibold bg-white text-emerald-800 px-2.5 py-0.5 rounded-full border border-emerald-200">
@@ -170,30 +170,31 @@ export function Step08Solutions() {
             />
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-3.5 rounded-xl border border-emerald-200">
-            <div className="flex items-center gap-2 text-xs min-w-0">
+          <div className="bg-white p-3.5 rounded-xl border border-emerald-200 space-y-2">
+            <FieldLabel
+              htmlFor="product-link"
+              className="mb-0 flex items-center gap-1.5 text-xs font-bold text-slate-800"
+            >
               <FileText className="w-4 h-4 text-emerald-600 shrink-0" aria-hidden="true" />
-              <span className="font-semibold text-slate-700 shrink-0">File Terlampir:</span>
-              <span className="text-emerald-700 font-bold truncate">
-                {studentProduct.fileName || 'Belum ada file produk.'}
-              </span>
-            </div>
+              <span>Tautan File Produk</span>
+            </FieldLabel>
+            <TextInput
+              id="product-link"
+              type="url"
+              value={studentProduct.fileName}
+              readOnly={readOnly}
+              onChange={(e) => updateStudentProduct({ fileName: e.target.value })}
+              placeholder={
+                readOnly
+                  ? 'Siswa belum melampirkan tautan produk.'
+                  : 'https://drive.google.com/...'
+              }
+            />
             {readOnly ? null : (
-              <label className="inline-flex items-center gap-1.5 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl cursor-pointer shrink-0">
-                <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Unggah File Produk</span>
-                <input
-                  type="file"
-                  className="hidden"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) {
-                      updateStudentProduct({ fileName: file.name, submitted: true });
-                      showToast('File produk berhasil diunggah ke ruang galeri!');
-                    }
-                  }}
-                />
-              </label>
+              <p className="text-[11px] text-slate-500">
+                Tempelkan tautan (link) file produk (Google Drive, OneDrive, YouTube, dll). Tautan
+                tampil pada ruang presentasi &amp; galeri.
+              </p>
             )}
           </div>
         </div>
@@ -205,7 +206,7 @@ export function Step08Solutions() {
             showToast('Solusi 3R & Produk Kelompok berhasil dipublikasikan ke Galeri!');
             completeAndNext(9);
           }}
-          nextLabel="Unggah & Masuk Ruang Presentasi"
+          nextLabel="Simpan & Masuk Ruang Presentasi"
         />
 
       </SectionCard>
